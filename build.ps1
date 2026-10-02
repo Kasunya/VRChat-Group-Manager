@@ -10,9 +10,12 @@
 
   Optionen:  -SkipTests   Tests überspringen (nicht empfohlen)
              -Clean       .venv, build und dist vorher löschen
+             -Beta        separate Beta-Version bauen (eigener Name, eigene Daten, eigener AppId)
+                          -> dist-beta\VRChatGroupManager-Beta-<version>.zip zum Verschicken.
+                          Die normale Version (dist\, Installation, Daten) wird dabei nicht angefasst.
 #>
 [CmdletBinding()]
-param([switch]$SkipTests, [switch]$Clean)
+param([switch]$SkipTests, [switch]$Clean, [switch]$Beta)
 
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
@@ -33,6 +36,9 @@ function Invoke-Checked([string]$exe, [string[]]$arguments, [string]$what) {
 function Write-Utf8([string]$path, [string]$text) {
     [IO.File]::WriteAllText($path, $text, (New-Object Text.UTF8Encoding($false)))
 }
+function Clear-Dir([string]$path) {
+    if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
+}
 function Refresh-Path {
     $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
 }
@@ -42,12 +48,21 @@ $pyproject = Get-Content -LiteralPath (Join-Path $Root 'pyproject.toml') -Raw
 $Version = [regex]::Match($pyproject, '(?m)^version\s*=\s*"([^"]+)"').Groups[1].Value
 $Publisher = [regex]::Match($pyproject, '(?m)^publisher\s*=\s*"([^"]+)"').Groups[1].Value
 if (-not $Version) { Fail 'Keine Version in pyproject.toml gefunden.' }
-Write-Host "VRChat Group Manager $Version – Build startet" -ForegroundColor White
+
+# Kanal: normale Version oder vollständig getrennte Beta
+if ($Beta) {
+    $Channel = 'beta'; $ExeName = 'VRChatGroupManagerBeta'; $ProductName = 'VRChat Group Manager Beta'
+    $DistName = 'dist-beta'; $SetupName = "VRChatGroupManager-Beta-Setup-$Version.exe"
+} else {
+    $Channel = 'stable'; $ExeName = 'VRChatGroupManager'; $ProductName = 'VRChat Group Manager'
+    $DistName = 'dist'; $SetupName = "VRChatGroupManager-Setup-$Version.exe"
+}
+$DistDir = Join-Path $Root $DistName
+$BuildDir = Join-Path $Root "build\$Channel"
+Write-Host "$ProductName $Version – Build startet" -ForegroundColor White
 
 if ($Clean) {
-    foreach ($d in '.venv', 'build', 'dist') {
-        if (Test-Path $d) { Remove-Item -Recurse -Force $d }
-    }
+    foreach ($d in '.venv', 'build', $DistName) { Clear-Dir (Join-Path $Root $d) }
 }
 
 # ---------------------------------------------------------------- 1. Python + venv
@@ -75,7 +90,7 @@ function Find-Python {
 $VenvPy = Join-Path $Root '.venv\Scripts\python.exe'
 if (Test-Path $VenvPy) {
     & $VenvPy -c "import sys" 2>$null
-    if ($LASTEXITCODE -ne 0) { Info 'Vorhandene .venv ist defekt – wird neu angelegt.'; Remove-Item -Recurse -Force '.venv' }
+    if ($LASTEXITCODE -ne 0) { Info 'Vorhandene .venv ist defekt – wird neu angelegt.'; Clear-Dir (Join-Path $Root '.venv') }
 }
 if (-not (Test-Path $VenvPy)) {
     $py = Find-Python
@@ -98,9 +113,10 @@ Step 2 'Abhängigkeiten installieren'
 Invoke-Checked $VenvPy @('-m', 'pip', 'install', '--disable-pip-version-check', '--quiet', '--upgrade', 'pip') 'pip-Update'
 Invoke-Checked $VenvPy @('-m', 'pip', 'install', '--disable-pip-version-check', '--quiet', '-r', 'requirements.txt') 'Installation der Abhängigkeiten'
 
-# Version in App, EXE-Ressource und Installer aus pyproject.toml übernehmen
+# Version und Kanal in App, EXE-Ressource und Installer übernehmen (werden bei jedem Build neu geschrieben)
 Write-Utf8 (Join-Path $Root 'src\vrcgm\_version.py') "__version__ = `"$Version`"`n"
-New-Item -ItemType Directory -Force (Join-Path $Root 'build') | Out-Null
+Write-Utf8 (Join-Path $Root 'src\vrcgm\_build.py') "CHANNEL = `"$Channel`"`n"
+New-Item -ItemType Directory -Force $BuildDir | Out-Null
 $nums = ($Version -split '[^0-9]+' | Where-Object { $_ -ne '' } | Select-Object -First 4)
 while ($nums.Count -lt 4) { $nums += '0' }
 $tuple = ($nums -join ', ')
@@ -111,17 +127,18 @@ VSVersionInfo(
   kids=[
     StringFileInfo([StringTable('040704B0', [
       StringStruct('CompanyName', '$Publisher'),
-      StringStruct('FileDescription', 'VRChat Group Manager'),
+      StringStruct('FileDescription', '$ProductName'),
       StringStruct('FileVersion', '$Version'),
-      StringStruct('InternalName', 'VRChatGroupManager'),
-      StringStruct('OriginalFilename', 'VRChatGroupManager.exe'),
-      StringStruct('ProductName', 'VRChat Group Manager'),
+      StringStruct('InternalName', '$ExeName'),
+      StringStruct('OriginalFilename', '$ExeName.exe'),
+      StringStruct('ProductName', '$ProductName'),
       StringStruct('ProductVersion', '$Version')])]),
     VarFileInfo([VarStruct('Translation', [0x0407, 1200])])
   ]
 )
 "@
-Write-Utf8 (Join-Path $Root 'build\version_info.txt') $versionInfo
+$VersionFile = Join-Path $BuildDir 'version_info.txt'
+Write-Utf8 $VersionFile $versionInfo
 if (-not (Test-Path (Join-Path $Root 'src\vrcgm\assets\app.ico'))) {
     Invoke-Checked $VenvPy @('tools\make_icon.py') 'Erzeugen des App-Icons'
 }
@@ -140,14 +157,22 @@ if ($SkipTests) {
 }
 
 # ---------------------------------------------------------------- 4. App bauen
-Step 4 'App bauen (PyInstaller, onedir)'
-Get-Process -Name 'VRChatGroupManager' -ErrorAction SilentlyContinue |
-    Where-Object { $_.Path -and $_.Path.StartsWith((Join-Path $Root 'dist')) } |
-    ForEach-Object { Info 'Beende laufende Test-Instanz aus dist\ …'; $_.CloseMainWindow() | Out-Null; Start-Sleep 2; if (-not $_.HasExited) { $_.Kill() } }
-Invoke-Checked $VenvPy @('-m', 'PyInstaller', '--noconfirm', '--clean', '--log-level', 'WARN',
-    '--distpath', 'dist', '--workpath', 'build\pyinstaller', 'vrcgm.spec') 'PyInstaller-Build'
-$AppDir = Join-Path $Root 'dist\VRChatGroupManager'
-$AppExe = Join-Path $AppDir 'VRChatGroupManager.exe'
+Step 4 "App bauen (PyInstaller, onedir, Kanal: $Channel)"
+Get-Process -Name $ExeName -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -and $_.Path.StartsWith($DistDir + '\') } |
+    ForEach-Object { Info "Beende laufende Test-Instanz aus $DistName\ …"; $_.CloseMainWindow() | Out-Null; Start-Sleep 2; if (-not $_.HasExited) { $_.Kill() } }
+$env:VRCGM_EXE_NAME = $ExeName
+$env:VRCGM_VERSION_FILE = $VersionFile
+try {
+    Invoke-Checked $VenvPy @('-m', 'PyInstaller', '--noconfirm', '--clean', '--log-level', 'WARN',
+        '--distpath', $DistDir, '--workpath', (Join-Path $BuildDir 'pyinstaller'), 'vrcgm.spec') 'PyInstaller-Build'
+} finally {
+    Remove-Item Env:\VRCGM_EXE_NAME, Env:\VRCGM_VERSION_FILE -ErrorAction SilentlyContinue
+    # Der Kanal steckt jetzt in der gebauten App; der Quellcode bleibt immer "stable"
+    Write-Utf8 (Join-Path $Root 'src\vrcgm\_build.py') "CHANNEL = `"stable`"`n"
+}
+$AppDir = Join-Path $DistDir $ExeName
+$AppExe = Join-Path $AppDir "$ExeName.exe"
 if (-not (Test-Path $AppExe)) { Fail "Gebaute App nicht gefunden: $AppExe" }
 $pyFiles = @(Get-ChildItem -LiteralPath $AppDir -Recurse -File | Where-Object { $_.Extension -in '.py', '.bat', '.cmd', '.ps1' })
 if ($pyFiles.Count -gt 0) { Fail ("Im Build liegen Skriptdateien: " + (($pyFiles | Select-Object -First 5 | ForEach-Object Name) -join ', ')) }
@@ -162,8 +187,11 @@ if ($proc.ExitCode -ne 0 -or -not (Test-Path $smokeLog) -or -not (Select-String 
     if (Test-Path $smokeLog) { Get-Content $smokeLog -Tail 30 }
     Fail "Smoke-Test der gebauten App fehlgeschlagen (Exit-Code $($proc.ExitCode))."
 }
-Remove-Item -Recurse -Force $smokeDir -ErrorAction SilentlyContinue
-Info 'Smoke-Test bestanden: die gebaute App startet.'
+if (-not (Select-String -LiteralPath $smokeLog -Pattern "channel $Channel" -Quiet)) {
+    Fail "Die gebaute App meldet nicht den erwarteten Kanal '$Channel'."
+}
+Clear-Dir $smokeDir
+Info "Smoke-Test bestanden: die gebaute App startet (Kanal: $Channel)."
 
 # ---------------------------------------------------------------- 5. Inno Setup
 Step 5 'Inno Setup prüfen'
@@ -197,16 +225,33 @@ if (-not $Iscc) {
 }
 Info "ISCC: $Iscc"
 
-# ---------------------------------------------------------------- 6. Installer
+# ---------------------------------------------------------------- 6. Installer (+ Beta-ZIP)
 Step 6 'Installer erzeugen'
-Invoke-Checked $Iscc @('/Q', "/DAppVersion=$Version", "/DAppPublisher=$Publisher", "/DSourceDir=$AppDir",
-    "/O$(Join-Path $Root 'dist')", (Join-Path $Root 'installer\vrcgm.iss')) 'Inno Setup'
-$Setup = Join-Path $Root "dist\VRChatGroupManager-Setup-$Version.exe"
+$isccArgs = @('/Q', "/DAppVersion=$Version", "/DAppPublisher=$Publisher", "/DSourceDir=$AppDir", "/O$DistDir")
+if ($Beta) { $isccArgs += '/DBeta' }
+Invoke-Checked $Iscc ($isccArgs + @((Join-Path $Root 'installer\vrcgm.iss'))) 'Inno Setup'
+$Setup = Join-Path $DistDir $SetupName
 if (-not (Test-Path $Setup)) { Fail "Setup-Datei nicht gefunden: $Setup" }
+$Result = $Setup
+
+if ($Beta) {
+    Info 'Beta-ZIP zum Verschicken erstellen …'
+    $zipRoot = Join-Path $BuildDir 'zip'
+    Clear-Dir $zipRoot
+    New-Item -ItemType Directory -Force $zipRoot | Out-Null
+    Copy-Item -LiteralPath $Setup -Destination $zipRoot
+    $readme = (Get-Content -LiteralPath (Join-Path $Root 'installer\BETA-README.txt') -Raw -Encoding UTF8).Replace('{VERSION}', $Version)
+    [IO.File]::WriteAllText((Join-Path $zipRoot 'README.txt'), $readme, (New-Object Text.UTF8Encoding($true)))
+    $Zip = Join-Path $DistDir "VRChatGroupManager-Beta-$Version.zip"
+    if (Test-Path -LiteralPath $Zip) { Remove-Item -LiteralPath $Zip -Force }
+    Compress-Archive -Path (Join-Path $zipRoot '*') -DestinationPath $Zip
+    $Result = $Zip
+}
 
 # ---------------------------------------------------------------- 7. Ergebnis
 Step 7 'Fertig'
-$size = '{0:N1} MB' -f ((Get-Item $Setup).Length / 1MB)
+$size = '{0:N1} MB' -f ((Get-Item $Result).Length / 1MB)
+$label = if ($Beta) { 'Beta-ZIP' } else { 'Installer' }
 Write-Host ''
-Write-Host "Installer: $Setup  ($size)" -ForegroundColor Green
+Write-Host "${label}: $Result  ($size)" -ForegroundColor Green
 Write-Host ''

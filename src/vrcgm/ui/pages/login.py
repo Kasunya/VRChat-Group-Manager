@@ -7,6 +7,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QCheckBox, QDialog, QLineEdit, QWidget
 
 from ...api import ApiError, InvalidCredentials, SessionExpired, VRChatApi
+from ... import APP_NAME, DISPLAY_VERSION, IS_BETA
 from ...i18n import tr
 from ..icons import icon
 from ..widgets import (Button, Card, Chip, Dialog, IconButton, ImageView, clear_layout, hbox, label, vbox)
@@ -106,12 +107,14 @@ class LoginPage(QWidget):
         outer = vbox(margins=(32, 32, 32, 32))
         self.setLayout(outer)
         outer.addStretch(1)
-        title = label(tr("app.name"), h1=True)
+        title = label(APP_NAME, h1=True)
         title.setAlignment(Qt.AlignCenter)
         sub = label(tr("login.subtitle"), muted=True)
         sub.setAlignment(Qt.AlignCenter)
         outer.addWidget(title)
         outer.addWidget(sub)
+        if IS_BETA:
+            outer.addLayout(hbox("stretch", Chip(f"BETA · {DISPLAY_VERSION}", "warning"), "stretch"))
         outer.addSpacing(24)
 
         # ---- links: Formular

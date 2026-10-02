@@ -4,10 +4,10 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QTimer
+from PySide6.QtCore import QByteArray, Qt, QTimer
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QMainWindow, QWidget
 
-from .. import APP_NAME
+from .. import APP_NAME, DISPLAY_VERSION, IS_BETA, __version__
 from ..api import SessionExpired, VRChatApi
 from ..core import fields as F
 from ..i18n import tr
@@ -228,6 +228,21 @@ class MainWindow(QMainWindow):
         self.login.reset(message, error=bool(message))
         self.stack.setCurrentWidget(self.login)
         self.setWindowTitle(APP_NAME)
+        if IS_BETA and self.ctx.settings.get("beta_notice_seen") != __version__:
+            QTimer.singleShot(400, self.show_beta_notice)
+
+    def show_beta_notice(self) -> None:
+        """Hinweis beim ersten Start einer Beta-Version (einmal pro Beta-Version)."""
+        if not self.isVisible() or self.ctx.settings.get("beta_notice_seen") == __version__:
+            return
+        from .widgets import Chip, Dialog, label
+        d = Dialog(self, tr("beta.title"), 520)
+        d.body.addWidget(Chip(f"BETA · {DISPLAY_VERSION}", "warning"), 0, Qt.AlignLeft)
+        d.body.addWidget(label(tr("beta.text"), wrap=True))
+        d.body.addWidget(label(tr("beta.feedback"), muted=True, wrap=True))
+        d.add_button(tr("beta.ok"), "primary", "accept")
+        d.exec()
+        self.ctx.settings.set("beta_notice_seen", __version__)
 
     def after_login(self) -> None:
         self.stack.setCurrentWidget(self.groups)

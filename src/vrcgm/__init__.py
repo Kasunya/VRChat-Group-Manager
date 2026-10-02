@@ -1,9 +1,8 @@
 """VRChat Group Manager."""
-from pathlib import Path
+import os
 import re
+from pathlib import Path
 
-APP_NAME = "VRChat Group Manager"
-APP_ID = "VRChatGroupManager"
 CONTACT = "https://github.com/Kasunya"  # Kontakt für VRChat (Pflichtangabe im User-Agent)
 
 
@@ -23,5 +22,24 @@ def _read_version() -> str:
     return "0.0.0"
 
 
+def _read_channel() -> str:
+    """Build-Kanal: "stable" (normale Version) oder "beta" (separate Testversion, build.ps1 -Beta)."""
+    env = os.environ.get("VRCGM_CHANNEL")
+    if env:
+        return env
+    try:
+        from ._build import CHANNEL  # vom Build erzeugt (build.ps1)
+        return CHANNEL
+    except ImportError:
+        return "stable"
+
+
 __version__ = _read_version()
-USER_AGENT = f"VRChatGroupManager/{__version__} {CONTACT}"
+CHANNEL = _read_channel()
+IS_BETA = CHANNEL == "beta"
+
+# Die Beta ist vollständig getrennt: eigener Name, eigene Daten, eigener Mutex, eigene EXE.
+APP_NAME = "VRChat Group Manager" + (" Beta" if IS_BETA else "")
+APP_ID = "VRChatGroupManager" + ("Beta" if IS_BETA else "")
+DISPLAY_VERSION = __version__ + ("-beta" if IS_BETA else "")
+USER_AGENT = f"VRChatGroupManager/{DISPLAY_VERSION} {CONTACT}"

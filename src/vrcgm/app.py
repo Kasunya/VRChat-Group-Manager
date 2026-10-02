@@ -7,7 +7,7 @@ import sys
 import traceback
 from pathlib import Path
 
-from . import APP_ID, APP_NAME, __version__
+from . import APP_ID, APP_NAME, CHANNEL, __version__
 
 log = logging.getLogger("vrcgm")
 _MUTEX = None
@@ -23,7 +23,7 @@ def _single_instance(wait: bool = False) -> bool:
     import time
     k32 = ctypes.windll.kernel32
     for _ in range(50 if wait else 1):
-        handle = k32.CreateMutexW(None, False, "VRChatGroupManager_Mutex")
+        handle = k32.CreateMutexW(None, False, f"{APP_ID}_Mutex")
         if k32.GetLastError() != 183:  # ERROR_ALREADY_EXISTS
             _MUTEX = handle
             return True
@@ -57,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
     setup_logging(paths.logs_dir())
     from . import crash
     reporter = crash.init(paths.logs_dir())  # Absturzerfassung so früh wie möglich
-    log.info("%s %s starting (Python %s)", APP_NAME, __version__, sys.version.split()[0])
+    log.info("%s %s starting (channel %s, Python %s)", APP_NAME, __version__, CHANNEL, sys.version.split()[0])
     if reporter.previous_crash:
         log.warning("Previous session ended unexpectedly: %s", reporter.previous_crash.name)
 

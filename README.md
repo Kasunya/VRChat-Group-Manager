@@ -28,7 +28,19 @@ startet die gebaute App testweise (Smoke-Test), installiert bei Bedarf Inno Setu
 Installer. Am Ende wird der Pfad zur Setup-Datei ausgegeben (`dist\VRChatGroupManager-Setup-<version>.exe`).
 Die Versionsnummer kommt ausschließlich aus `pyproject.toml`.
 
-Optionen: `-Clean` (alles neu), `-SkipTests`.
+Optionen: `-Clean` (alles neu), `-SkipTests`, `-Beta`.
+
+### Beta zum Verschicken
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\build.ps1 -Beta
+```
+
+Erzeugt `dist-beta\VRChatGroupManager-Beta-<version>.zip` (Beta-Installer + README.txt in Englisch/Deutsch).
+Die Beta ist vollständig von der normalen Version getrennt: eigener AppId, eigener Programmordner
+(`…\Programs\VRChat Group Manager Beta`), eigene EXE (`VRChatGroupManagerBeta.exe`), eigene Daten
+(`%APPDATA%\VRChatGroupManagerBeta`), eigener Mutex. Sie zeigt beim ersten Start im Anmeldefenster einen
+Beta-Hinweis und trägt ein „BETA“-Abzeichen. `dist\` und eine installierte normale Version bleiben unberührt.
 
 ## Daten & Datenformat
 

@@ -5,6 +5,7 @@ from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRectF, QSize, Qt, 
 from PySide6.QtGui import QPainter, QPen
 from PySide6.QtWidgets import QAbstractButton, QFrame, QVBoxLayout, QWidget
 
+from .. import APP_NAME
 from ..i18n import tr
 from . import anim
 from .icons import pixmap
@@ -87,7 +88,7 @@ class Sidebar(QFrame):
         self.group_icon = ImageView(32, circle=False, radius=8, placeholder="G")
         self.group_name = label("", h2=False)
         self.group_name.setStyleSheet("font-weight: 600;")
-        self.group_sub = label(tr("app.name"), muted=True)
+        self.group_sub = label(APP_NAME, muted=True)
         names = QVBoxLayout()
         names.setSpacing(0)
         names.addWidget(self.group_name)

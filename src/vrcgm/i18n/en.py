@@ -565,7 +565,13 @@ TEXTS: dict[str, str] = {
     "set.crash_copy_latest": "Copy latest report",
     "set.crash_none": "No crash reports available.",
     "set.crash_copied": "Crash report copied to the clipboard.",
-    "crash.title": "The app was closed unexpectedly",
+    "beta.title": "Beta version",
+    "beta.text": "This is a beta version of VRChat Group Manager. Some features are not finished yet or do not "
+                 "work reliably yet. If in doubt, double-check important actions (e.g. bans or roles) in VRChat.",
+    "beta.feedback": "Found a bug? Please report it with a screenshot. If the app crashes, you will find a report "
+                     "under Settings → Data → Crash reports.",
+    "beta.ok": "Got it",
+    "crash.title":"The app was closed unexpectedly",
     "crash.notice": "Last time, VRChat Group Manager was closed unexpectedly. A crash report has been saved. "
                     "It contains no logins or tokens and helps to find the cause.",
     "crash.open_report": "Open report",

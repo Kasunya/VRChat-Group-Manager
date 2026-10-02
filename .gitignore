@@ -8,3 +8,5 @@ dist/
 installer/Output/
 legacy/*.exe
 src/vrcgm/_version.py
+src/vrcgm/_build.py
+dist-beta/

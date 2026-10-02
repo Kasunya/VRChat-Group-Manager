@@ -10,7 +10,9 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-APP_DIR_NAME = "VRChatGroupManager"
+from .. import APP_ID
+
+APP_DIR_NAME = APP_ID  # Beta: "VRChatGroupManagerBeta" – getrennte Daten
 
 
 def _env_dir(var: str, fallback: Path) -> Path:

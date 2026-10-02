@@ -565,7 +565,14 @@ TEXTS: dict[str, str] = {
     "set.crash_copy_latest": "Letzten Bericht kopieren",
     "set.crash_none": "Keine Absturzberichte vorhanden.",
     "set.crash_copied": "Absturzbericht in die Zwischenablage kopiert.",
-    "crash.title": "Die App wurde unerwartet beendet",
+    "beta.title": "Beta-Version",
+    "beta.text": "Dies ist eine Beta-Version des VRChat Group Manager. Manche Funktionen sind noch nicht fertig "
+                 "oder funktionieren noch nicht zuverlässig. Bitte prüfe wichtige Aktionen (z. B. Bans oder "
+                 "Rollen) im Zweifel zusätzlich in VRChat.",
+    "beta.feedback": "Fehler gefunden? Melde sie gern mit einem Screenshot. Bei Abstürzen findest du einen Bericht "
+                     "unter Einstellungen → Daten → Absturzberichte.",
+    "beta.ok": "Verstanden",
+    "crash.title":"Die App wurde unerwartet beendet",
     "crash.notice": "Beim letzten Mal wurde der VRChat Group Manager unerwartet beendet. Ein Absturzbericht wurde "
                     "gespeichert. Er enthält keine Logins oder Tokens und hilft dabei, die Ursache zu finden.",
     "crash.open_report": "Bericht öffnen",

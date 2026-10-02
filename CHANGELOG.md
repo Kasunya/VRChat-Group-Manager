@@ -2,6 +2,10 @@
 
 ## 1.0.4 – 2026-10-02
 
+### Neu
+- Beta-Kanal: `build.ps1 -Beta` erzeugt eine vollständig getrennte Beta (eigener Name, AppId, Ordner, Daten)
+  als ZIP zum Verschicken, mit Beta-Hinweis beim ersten Start und „BETA“-Abzeichen.
+
 ### Geändert
 - Absturzberichte und App-Log sind jetzt auf Englisch.
 - Installer und Uninstaller sind auf Englisch (inkl. der Frage zum Löschen persönlicher Daten).

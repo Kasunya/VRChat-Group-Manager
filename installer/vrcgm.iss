@@ -2,9 +2,21 @@
 ; Wird von build.ps1 mit /DAppVersion=... /DSourceDir=... aufgerufen.
 ; Installation ohne Adminrechte nach %LOCALAPPDATA%\Programs\VRChat Group Manager.
 
-#define AppName "VRChat Group Manager"
-#define AppExe "VRChatGroupManager.exe"
-#define AppMutexName "VRChatGroupManager_Mutex"
+; Zwei voneinander unabhaengige Kanaele: normal und Beta (/DBeta). Die Beta hat eigenen AppId,
+; eigenen Ordner, eigene EXE, eigene Daten und eigenen Mutex – sie beruehrt die normale Version nie.
+#ifdef Beta
+  #define AppName "VRChat Group Manager Beta"
+  #define AppBaseName "VRChatGroupManagerBeta"
+  #define AppIdGuid "{9C41E7A2-5B3D-4F18-8E6A-1D2C3B4A5F70}"
+  #define SetupBaseName "VRChatGroupManager-Beta-Setup-"
+#else
+  #define AppName "VRChat Group Manager"
+  #define AppBaseName "VRChatGroupManager"
+  #define AppIdGuid "{6F2D8B1E-7C4A-4E5B-9A3D-2B1C0E9F7A61}"
+  #define SetupBaseName "VRChatGroupManager-Setup-"
+#endif
+#define AppExe AppBaseName + ".exe"
+#define AppMutexName AppBaseName + "_Mutex"
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
@@ -17,7 +29,7 @@
 
 [Setup]
 ; Fester AppId: niemals aendern, sonst funktionieren Update-Installationen nicht.
-AppId={{6F2D8B1E-7C4A-4E5B-9A3D-2B1C0E9F7A61}
+AppId={{#AppIdGuid}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
@@ -34,7 +46,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=Output
-OutputBaseFilename=VRChatGroupManager-Setup-{#AppVersion}
+OutputBaseFilename={#SetupBaseName}{#AppVersion}
 SetupIconFile=..\src\vrcgm\assets\app.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
@@ -113,8 +125,8 @@ var
 begin
   if CurUninstallStep = usPostUninstall then
   begin
-    DataDir := ExpandConstant('{userappdata}\VRChatGroupManager');
-    LocalDir := ExpandConstant('{localappdata}\VRChatGroupManager');
+    DataDir := ExpandConstant('{userappdata}\{#AppBaseName}');
+    LocalDir := ExpandConstant('{localappdata}\{#AppBaseName}');
     if UninstallSilent() then
       exit;  { stille Deinstallation: persoenliche Daten immer behalten }
     if not (DirExists(DataDir) or DirExists(LocalDir)) then
