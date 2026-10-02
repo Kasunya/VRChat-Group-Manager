@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.5 – 2026-10-02
+
+### Neu
+- Massen-Ban: Testlauf-Checkbox (Standard: an). Prüft alle User wie beim echten Ban (Rechte, Rollenhierarchie),
+  sendet aber nichts an VRChat und speichert nichts. Zum echten Bannen den Haken entfernen.
+
+### Behoben
+- Quellcode/Tests laufen immer im normalen Kanal; nur die gebaute EXE trägt den Beta-Kanal.
+
 ## 1.0.4 – 2026-10-02
 
 ### Neu

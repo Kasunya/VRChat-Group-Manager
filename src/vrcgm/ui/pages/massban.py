@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import QLineEdit, QPlainTextEdit, QProgressBar, QSplitter, QWidget
+from PySide6.QtWidgets import QCheckBox, QLineEdit, QPlainTextEdit, QProgressBar, QSplitter, QWidget
 
 from ...api import ApiError, NotFound
 from ...core import fields as F
@@ -15,7 +15,8 @@ from ..tables import Col, RecordModel, Table
 from ..widgets import Button, KindBadge, SectionCard, confirm, gate, hbox, label, vbox
 from .base import Page
 
-STATUS_TOKEN = {"ready": "success", "member": "accent", "banned": "text_muted", "notfound": "danger",
+READY = ("ready", "member", "dry_ok")  # nach einem Testlauf bleiben die Einträge bereit
+STATUS_TOKEN = {"dry_ok": "info", "ready": "success", "member": "accent", "banned": "text_muted", "notfound": "danger",
                 "self": "warning", "denied": "warning", "done": "success", "error": "danger"}
 
 
@@ -69,9 +70,14 @@ class MassBanPage(Page):
         self.btn_cancel = Button(tr("common.cancel"), "circle-x")
         self.btn_cancel.clicked.connect(self._cancel)
         self.btn_cancel.setVisible(False)
+        self.dry_run = QCheckBox(tr("massban.dry_run"))
+        self.dry_run.setToolTip(tr("massban.dry_run_tip"))
+        self.dry_run.setChecked(True)  # sicherer Standard: erst prüfen, dann bannen
+        self.dry_run.toggled.connect(self.update_buttons)
         self.btn_ban = Button(tr("massban.ban"), "ban", "danger")
         self.btn_ban.clicked.connect(self.ban)
-        prev.body.addLayout(hbox(self.summary, "stretch", self.btn_remove, self.btn_cancel, self.btn_ban))
+        prev.body.addLayout(hbox(self.summary, "stretch", self.dry_run, self.btn_remove, self.btn_cancel,
+                                 self.btn_ban))
         rl.addWidget(prev, 1)
         split.addWidget(right)
         split.setSizes([360, 760])
@@ -84,10 +90,14 @@ class MassBanPage(Page):
     def update_buttons(self) -> None:
         chk = self.ctx.check("group_ban")
         gate(self.btn_ban, chk)
-        ready = [r for r in self.model.rows if r["status"] in ("ready", "member")]
+        ready = [r for r in self.model.rows if r["status"] in READY]
         if chk:
             self.btn_ban.setEnabled(bool(ready) and not self.running)
-            self.btn_ban.setText(tr("massban.ban_n", n=len(ready)))
+            dry = self.dry_run.isChecked()
+            self.btn_ban.setText(tr("massban.dry_run_n" if dry else "massban.ban_n", n=len(ready)))
+            self.btn_ban.variant = "primary" if dry else "danger"
+            self.btn_ban.icon_name = "search" if dry else "ban"
+            self.btn_ban.update()
         self.btn_resolve.setEnabled(not self.running)
         self.summary.setText(tr("massban.summary", ready=len(ready), total=len(self.model.rows)))
 
@@ -146,7 +156,7 @@ class MassBanPage(Page):
             self.running = False
             self.progress.setVisible(False)
             for r in rows:
-                if r["status"] in ("ready", "member"):
+                if r["status"] in READY:
                     chk = self.ctx.check("group_ban", self.ctx.member_or_stub(r["uid"]))
                     if not chk:
                         r.update(status="denied", msg=chk.reason)
@@ -170,9 +180,26 @@ class MassBanPage(Page):
     def _cancel(self) -> None:
         self.cancel = True
 
+    def run_dry(self, ready: list[dict]) -> None:
+        """Testlauf: prüft jeden User wie beim echten Ban, sendet aber nichts an VRChat und speichert nichts."""
+        ok = 0
+        for r in ready:
+            chk = self.ctx.check("group_ban", self.ctx.member_or_stub(r["uid"]))
+            if chk:
+                r.update(status="dry_ok", msg="")
+                ok += 1
+            else:
+                r.update(status="denied", msg=chk.reason)
+        self.model.layoutChanged.emit()
+        self.update_buttons()
+        self.ctx.toast(tr("massban.dry_done", ok=ok, total=len(ready)), "info")
+
     def ban(self) -> None:
-        ready = [r for r in self.model.rows if r["status"] in ("ready", "member")]
+        ready = [r for r in self.model.rows if r["status"] in READY]
         if not ready:
+            return
+        if self.dry_run.isChecked():
+            self.run_dry(ready)
             return
         names = "\n".join(f"• {r['name']} ({r['uid']})" for r in ready[:15])
         if len(ready) > 15:

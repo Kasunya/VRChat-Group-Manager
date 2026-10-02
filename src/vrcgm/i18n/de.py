@@ -427,6 +427,12 @@ TEXTS: dict[str, str] = {
     "massban.no_input": "Keine Eingaben gefunden.",
     "massban.confirm": "{n} User aus „{group}“ bannen?",
     "massban.and_more": "… und {n} weitere",
+    "massban.dry_run": "Testlauf (nur prüfen, nicht bannen)",
+    "massban.dry_run_tip": "Prüft jeden User wie beim echten Ban (Rechte, Rollenhierarchie), sendet aber nichts an "
+                           "VRChat und speichert nichts. Zum echten Bannen den Haken entfernen.",
+    "massban.dry_run_n": "Testlauf für {n} User",
+    "massban.dry_done": "Testlauf fertig: {ok} von {total} würden gebannt. Nichts wurde an VRChat gesendet.",
+    "massban.st.dry_ok": "Testlauf: würde gebannt",
     "massban.st.pending": "Wird geprüft …",
     "massban.st.ready": "Bereit",
     "massban.st.member": "Bereit (Mitglied)",

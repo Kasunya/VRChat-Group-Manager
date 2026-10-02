@@ -146,6 +146,21 @@ def test_2fa_enter_key_confirms_instead_of_cancel(env):
     assert dlg.user["id"] == fakeapi.ME
 
 
+def test_massban_dry_run_sends_nothing(env, monkeypatch):
+    _, ctx, win = env
+    page = win.shell.pages["massban"]
+    calls = []
+    monkeypatch.setattr(ctx.api.groups, "ban", lambda *a: calls.append(a))
+    before = len(ctx.modstore.search(text="GROUP_BAN"))
+    page.model.set_rows([{"input": "a", "uid": fakeapi.MEMBERS[1]["userId"], "name": "A", "status": "member"},
+                         {"input": "b", "uid": fakeapi.MEMBERS[3]["userId"], "name": "B", "status": "member"}])
+    assert page.dry_run.isChecked()  # sicherer Standard
+    page.ban()
+    pump(200)
+    assert calls == [] and len(ctx.modstore.search(text="GROUP_BAN")) == before
+    assert [r["status"] for r in page.model.rows] == ["dry_ok", "denied"]  # B: gleich hohe Rolle
+
+
 def test_session_expiry_returns_to_login(env):
     _, ctx, win = env
     ctx._expired.emit()

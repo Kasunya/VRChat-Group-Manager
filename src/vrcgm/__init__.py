@@ -27,6 +27,9 @@ def _read_channel() -> str:
     env = os.environ.get("VRCGM_CHANNEL")
     if env:
         return env
+    import sys
+    if not getattr(sys, "frozen", False):
+        return "stable"  # Quellcode/Tests sind immer "stable" – nur die gebaute EXE trägt den Kanal
     try:
         from ._build import CHANNEL  # vom Build erzeugt (build.ps1)
         return CHANNEL
