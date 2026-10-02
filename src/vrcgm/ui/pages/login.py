@@ -1,6 +1,8 @@
 """Login: links Formular, rechts gespeicherte Accounts. 2FA im eigenen Dialog."""
 from __future__ import annotations
 
+import logging
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QCheckBox, QDialog, QLineEdit, QWidget
 
@@ -8,6 +10,8 @@ from ...api import ApiError, InvalidCredentials, SessionExpired, VRChatApi
 from ...i18n import tr
 from ..icons import icon
 from ..widgets import (Button, Card, Chip, Dialog, IconButton, ImageView, clear_layout, hbox, label, vbox)
+
+log = logging.getLogger(__name__)
 
 
 class TwoFADialog(Dialog):
@@ -50,8 +54,9 @@ class TwoFADialog(Dialog):
 
     def submit(self):
         code = self.code.text().strip().replace(" ", "").replace("-", "")
-        if not code:
+        if not code or not self.ok.isEnabled():  # kein Doppel-Absenden (ein Code gilt nur einmal)
             return
+        log.info("2FA-Code wird geprüft (%s)", self.kind)
         self.ok.setEnabled(False)
         self.msg.setText("")
 
@@ -65,6 +70,7 @@ class TwoFADialog(Dialog):
             self.accept()
 
         def fail(exc):
+            log.info("2FA fehlgeschlagen: %s", exc)
             self.ok.setEnabled(True)
             self.msg.setText(tr("2fa.invalid") if isinstance(exc, (SessionExpired, InvalidCredentials))
                              else str(exc))
@@ -216,12 +222,14 @@ class LoginPage(QWidget):
         def done(res):
             self.pw.clear()
             if res.needs_2fa:
+                log.info("Login: 2FA erforderlich (%s)", ", ".join(res.two_factor))
                 self.set_busy(False, "")
                 dlg = TwoFADialog(self.window(), self.ctx, api, res.two_factor)
                 if dlg.exec() == QDialog.Accepted:
                     self.finish(client, dlg.user, save)
                 else:
-                    self.btn.setEnabled(True)
+                    log.info("Login: 2FA-Dialog abgebrochen")
+                    self.fail(tr("login.2fa_cancelled"))
             else:
                 self.finish(client, res.user, save)
 
@@ -231,6 +239,7 @@ class LoginPage(QWidget):
         self.ctx.run(lambda: api.auth.login(u, p), done, failed, owner=self)
 
     def finish(self, client, user: dict, save: bool) -> None:
+        log.info("Login erfolgreich (Session speichern: %s)", save)
         saved = self.ctx.start_session(client, user, save)
         if save and not saved:
             self.ctx.toast(tr("login.save_failed"), "warning")

@@ -98,6 +98,8 @@ class Button(QPushButton):
         self._hover = 0.0
         self._fader = anim.Fader(self, self._set_hover, 150)
         self.setCursor(Qt.PointingHandCursor)
+        # Kein automatischer Standard-Button in Dialogen: sonst löst Enter z. B. "Abbrechen" aus
+        self.setAutoDefault(False)
         self.setFixedHeight(32 if small else 36)
         if tooltip:
             self.setToolTip(tooltip)
@@ -711,29 +713,38 @@ class Segmented(QWidget):
         super().__init__(parent)
         self.items = items
         self.index = 0
-        self._x = 0.0
+        self._widths: list[int] = []
         self.setFixedHeight(36)
         self.setCursor(Qt.PointingHandCursor)
-        theme().changed.connect(self.update)
-        fm = QFontMetrics(self.font())
-        self._widths = [fm.horizontalAdvance(t) + 32 for t in items]
+        self._measure()
+        # Position der Markierung (immer float, wiederverwendbare Animation)
+        self._pos = anim.Fader(self, lambda _v: self.update(), 200, value=self._seg_x(0))
+        theme().changed.connect(self._relayout)
+
+    def _measure(self) -> None:
+        fm = QFontMetrics(self.font())  # tatsächliche Schrift (nach Stylesheet/Theme)
+        self._widths = [fm.horizontalAdvance(t) + 32 for t in self.items]
         self.setFixedWidth(sum(self._widths) + 8)
 
+    def _relayout(self) -> None:
+        self._measure()
+        self._pos.jump(self._seg_x(self.index))  # ohne Animation an die richtige Stelle
+
+    def changeEvent(self, e):  # noqa: N802
+        if hasattr(self, "_pos") and e.type() in (e.Type.FontChange, e.Type.StyleChange):
+            self._relayout()
+        super().changeEvent(e)
+
     def _seg_x(self, i: int) -> float:
-        return 4 + sum(self._widths[:i])
+        return 4.0 + float(sum(self._widths[:i]))
 
     def set_index(self, i: int, emit: bool = True) -> None:
         if i == self.index:
             return
-        start = self._x if self._x else self._seg_x(self.index)
         self.index = i
-        anim.variant(start, self._seg_x(i), 200, self._set_x, self)
+        self._pos.to(self._seg_x(i))
         if emit:
             self.changed.emit(i)
-        self.update()
-
-    def _set_x(self, v):
-        self._x = float(v)
         self.update()
 
     def mousePressEvent(self, e):  # noqa: N802
@@ -750,7 +761,7 @@ class Segmented(QWidget):
         p.setPen(QPen(t.c("border"), 1))
         p.setBrush(t.c("panel"))
         p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), t.radius, t.radius)
-        x = self._x if self._x else self._seg_x(self.index)
+        x = self._pos.value
         p.setPen(Qt.NoPen)
         p.setBrush(t.c("accent"))
         p.drawRoundedRect(QRectF(x, 4, self._widths[self.index], self.height() - 8), t.radius - 3, t.radius - 3)

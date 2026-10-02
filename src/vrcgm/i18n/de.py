@@ -73,6 +73,7 @@ TEXTS: dict[str, str] = {
     "login.busy_saved": "Melde {name} an …",
     "login.failed": "Login fehlgeschlagen: {error}",
     "login.save_failed": "Der Login konnte nicht gespeichert werden – beim nächsten Start musst du dich neu anmelden.",
+    "login.2fa_cancelled": "Zwei-Faktor-Bestätigung abgebrochen. Bitte erneut anmelden.",
     "login.saved": "Gespeicherte Accounts",
     "login.session_saved": "Session gespeichert",
     "login.session_none": "Neu anmelden",

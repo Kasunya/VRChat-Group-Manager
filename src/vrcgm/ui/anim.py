@@ -75,6 +75,8 @@ def variant(start, end, ms: int, on_value, parent=None, on_done=None) -> QVarian
         if on_done:
             on_done()
         return None
+    if isinstance(start, (int, float)) and isinstance(end, (int, float)):
+        start, end = float(start), float(end)  # gemischte Typen interpoliert Qt nicht
     a = QVariantAnimation(parent)
     a.setDuration(ms)
     a.setStartValue(start)
@@ -102,6 +104,11 @@ class Fader:
     def _set(self, v) -> None:
         self.value = float(v)
         self._on_value(self.value)
+
+    def jump(self, value: float) -> None:
+        """Sofort auf einen Wert setzen (ohne Animation)."""
+        self._anim.stop()
+        self._set(value)
 
     def to(self, target: float) -> None:
         self._anim.stop()

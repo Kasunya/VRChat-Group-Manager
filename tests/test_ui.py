@@ -115,6 +115,37 @@ def test_hover_repeated_after_animation_finished(env):
     assert table.hover_value(2) == 1.0 and table.hover_value(0) == 0.0
 
 
+def test_segmented_indicator_follows_selection(env):
+    """Regression: Markierung blieb nach dem ersten Wechsel am alten Tab stehen."""
+    from vrcgm.ui import anim
+    anim._REDUCE = False
+    _, ctx, win = env
+    ctx.settings.set("animations", True)
+    seg = win.shell.pages["settings"].tabs
+    for i in (1, 0, 2, 3, 0):
+        seg.set_index(i)
+        pump(300)
+        assert abs(seg._pos.value - seg._seg_x(i)) < 0.5, (i, seg._pos.value, seg._seg_x(i))
+
+
+def test_2fa_enter_key_confirms_instead_of_cancel(env):
+    """Regression: Enter im 2FA-Dialog löste "Abbrechen" aus – Login ging verloren."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from vrcgm.api import VRChatApi
+    from vrcgm.ui.pages.login import TwoFADialog
+    _, ctx, win = env
+    api = VRChatApi(ctx.make_client())
+    dlg = TwoFADialog(win, ctx, api, ["emailOtp"])
+    dlg.show()
+    dlg.code.setFocus()
+    dlg.code.setText("123456")
+    QTest.keyClick(dlg.code, Qt.Key_Return)
+    assert wait_for(lambda: not dlg.isVisible())
+    assert dlg.result() == dlg.DialogCode.Accepted
+    assert dlg.user["id"] == fakeapi.ME
+
+
 def test_session_expiry_returns_to_login(env):
     _, ctx, win = env
     ctx._expired.emit()

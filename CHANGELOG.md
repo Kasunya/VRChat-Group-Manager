@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.2 – 2026-10-02
+
+### Behoben
+- Login: Enter im 2FA-Fenster hat „Abbrechen“ ausgelöst – das Fenster schloss sich und der Login ging verloren.
+  Enter bestätigt jetzt den Code; ein Abbruch wird klar angezeigt. Doppeltes Absenden desselben Codes ist gesperrt.
+- Einstellungen/Profil: Die Markierung im Tab-Umschalter blieb nach dem ersten Wechsel am falschen Tab stehen.
+- Login-Ablauf wird im App-Log protokolliert (ohne Passwörter, Codes oder Tokens).
+
 ## 1.0.1 – 2026-10-02
 
 ### Behoben
