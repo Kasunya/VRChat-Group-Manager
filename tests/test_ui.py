@@ -190,3 +190,10 @@ def test_all_i18n_keys_exist():
             if not key.endswith(".") and key not in de.TEXTS:
                 missing.add(key)
     assert not missing, sorted(missing)
+
+
+def test_massban_parse_commas_and_lines():
+    from vrcgm.ui.pages.massban import MassBanPage
+    text = "Nutzer1, Nutzer2,Nutzer3\nusr_11111111-1111-1111-1111-111111111111; nutzer1\n# Kommentar, ignoriert\n\n,Nutzer4,"
+    assert MassBanPage.parse_lines(text) == ["Nutzer1", "Nutzer2", "Nutzer3",
+                                             "usr_11111111-1111-1111-1111-111111111111", "Nutzer4"]

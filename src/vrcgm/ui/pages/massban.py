@@ -37,7 +37,7 @@ class MassBanPage(Page):
         inp = SectionCard(tr("massban.input"))
         inp.body.addWidget(label(tr("massban.input_hint"), muted=True, wrap=True))
         self.input = QPlainTextEdit()
-        self.input.setPlaceholderText("usr_xxxxxxxx-xxxx-…\nhttps://vrchat.com/home/user/usr_…\nUsername")
+        self.input.setPlaceholderText("usr_xxxxxxxx-xxxx-…\nhttps://vrchat.com/home/user/usr_…\nNutzer1, Nutzer2, Nutzer3")
         inp.body.addWidget(self.input, 1)
         self.btn_resolve = Button(tr("massban.resolve"), "search", "primary")
         self.btn_resolve.clicked.connect(self.resolve)
@@ -103,16 +103,20 @@ class MassBanPage(Page):
 
     @staticmethod
     def parse_lines(text: str) -> list[str]:
+        """Einträge zeilenweise und/oder durch Komma bzw. Semikolon getrennt ("Nutzer1, Nutzer2, Nutzer3")."""
         out, seen = [], set()
-        for line in text.splitlines():
-            line = line.strip().strip(",;")
-            if not line or line.startswith("#"):
+        for raw in text.splitlines():
+            if raw.strip().startswith("#"):
                 continue
-            m = re.search(r"usr_[0-9A-Za-z-]{8,40}", line)
-            key = m.group(0) if m else line
-            if key.lower() not in seen:
-                seen.add(key.lower())
-                out.append(line)
+            for line in re.split(r"[,;]", raw):
+                line = line.strip()
+                if not line:
+                    continue
+                m = re.search(r"usr_[0-9A-Za-z-]{8,40}", line)
+                key = m.group(0) if m else line
+                if key.lower() not in seen:
+                    seen.add(key.lower())
+                    out.append(line)
         return out
 
     def resolve(self) -> None:

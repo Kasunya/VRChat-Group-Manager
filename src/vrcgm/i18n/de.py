@@ -413,8 +413,8 @@ TEXTS: dict[str, str] = {
     "massban.subtitle": "Mehrere User auf einmal bannen – mit Vorschau und Pause zwischen den Requests",
     "massban.badge_local": "Gründe & Protokoll",
     "massban.input": "Eingabe",
-    "massban.input_hint": "Eine Zeile pro User: User-ID (usr_…), Profil-Link oder Username. "
-                          "Zeilen mit # werden ignoriert.",
+    "massban.input_hint": "User-ID (usr_…), Profil-Link oder Username – eine Zeile pro User oder durch Komma "
+                          "getrennt (Nutzer1, Nutzer2, Nutzer3). Zeilen mit # werden ignoriert.",
     "massban.resolve": "Auflösen & prüfen",
     "massban.preview": "Vorschau",
     "massban.col.input": "Eingabe",
