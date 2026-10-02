@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.3 – 2026-10-02
+
+### Neu
+- **Absturzberichte:** Native Abstürze (z. B. in Qt) werden mit Python-Stack aller Threads mitgeschrieben,
+  ebenso Fehler aus Hintergrund-Threads und Qt-Warnungen. Wurde die App unerwartet beendet, entsteht beim nächsten
+  Start automatisch ein Bericht (`%LOCALAPPDATA%\VRChatGroupManager\logs\crash`) und ein Hinweis mit
+  „Bericht öffnen/kopieren“. Berichte enthalten keine Logins oder Tokens.
+- **Sprache:** Deutsch und Englisch, wählbar unter *Einstellungen → Darstellung* (Standard: Systemsprache);
+  Wechsel mit „Jetzt neu starten“. Weitere Sprachen brauchen nur noch eine zusätzliche Textdatei.
+
+### Behoben
+- Nativer Absturz (Zugriffsverletzung in Qt6Core): Pythons Speicherbereinigung konnte kurzlebige Qt-Objekte der
+  Hintergrund-Aufgaben in einem Worker-Thread freigeben. Ergebnisse laufen jetzt über einen einzigen dauerhaften
+  Dispatcher, und die Speicherbereinigung läuft nur noch im UI-Thread.
+- Stack-Überlauf bei Fehlerketten: Der Fehlerdialog wird nie mehr verschachtelt geöffnet (höchstens einer
+  gleichzeitig, Folgefehler landen nur im Log/Bericht).
+
 ## 1.0.2 – 2026-10-02
 
 ### Behoben

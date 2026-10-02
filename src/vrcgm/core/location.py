@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 
 GROUP_ACCESS = {"members": "Group", "plus": "Group+", "public": "Group Public"}
-REGION_NAMES = {"US": "USA West", "USE": "USA Ost", "USW": "USA West", "EU": "Europa", "JP": "Japan"}
+KNOWN_REGIONS = ("US", "USE", "USW", "EU", "JP")
 _TAG_RE = re.compile(r"^([A-Za-z+]+)(?:\((.*)\))?$")
 
 
@@ -43,4 +43,8 @@ def parse_location(loc: str | None) -> dict:
 
 
 def region_label(code: str) -> str:
-    return REGION_NAMES.get((code or "").upper(), (code or "").upper() or "–")
+    code = (code or "").upper()
+    if code in KNOWN_REGIONS:
+        from ..i18n import tr
+        return tr(f"region.{code}")
+    return code or "–"

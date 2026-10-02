@@ -1,7 +1,13 @@
-"""Hintergrund-Aufgaben: Netzwerk läuft nie im UI-Thread. Ergebnisse kommen per Signal zurück."""
+"""Hintergrund-Aufgaben: Netzwerk läuft nie im UI-Thread. Ergebnisse kommen per Signal zurück.
+
+Wichtig für die Stabilität: Pro Aufgabe wird KEIN eigenes QObject angelegt. Alle Ergebnisse laufen über
+einen einzigen, dauerhaft lebenden Dispatcher im UI-Thread. Früher konnte Pythons Speicherbereinigung
+kurzlebige Signal-Objekte in einem Hintergrund-Thread löschen – das führte zu nativen Abstürzen in Qt6Core.
+"""
 from __future__ import annotations
 
 import logging
+from functools import partial
 from typing import Any, Callable
 
 import shiboken6
@@ -11,29 +17,58 @@ log = logging.getLogger(__name__)
 
 _pool = QThreadPool()
 _pool.setMaxThreadCount(6)
-_alive: set = set()
 
 
-class _Signals(QObject):
-    ok = Signal(object)
-    err = Signal(object)
-    progress = Signal(object)
+class _Dispatcher(QObject):
+    """Lebt im UI-Thread. Aus Worker-Threads gesendete Funktionen werden im UI-Thread ausgeführt."""
+    call = Signal(object)
+
+    def __init__(self):
+        super().__init__()
+        self.call.connect(self._run)
+
+    @Slot(object)
+    def _run(self, fn: Callable[[], None]) -> None:
+        try:
+            fn()
+        except RuntimeError as exc:  # Widget wurde inzwischen gelöscht
+            log.debug("Callback verworfen: %s", exc)
+
+
+_dispatcher: _Dispatcher | None = None
+
+
+def dispatcher() -> _Dispatcher:
+    """Muss zuerst im UI-Thread aufgerufen werden (passiert beim ersten ``run_async``)."""
+    global _dispatcher
+    if _dispatcher is None:
+        _dispatcher = _Dispatcher()
+    return _dispatcher
+
+
+def in_ui_thread(fn: Callable[[], None]) -> None:
+    """Führt ``fn`` im UI-Thread aus (sicher aus jedem Thread aufrufbar)."""
+    dispatcher().call.emit(fn)
 
 
 class _Task(QRunnable):
-    def __init__(self, fn: Callable, signals: _Signals, with_progress: bool):
+    def __init__(self, fn: Callable, done: Callable, fail: Callable, progress: Callable | None):
         super().__init__()
-        self.fn, self.signals, self.with_progress = fn, signals, with_progress
+        self.fn, self.done, self.fail, self.progress = fn, done, fail, progress
         self.setAutoDelete(True)
 
     @Slot()
     def run(self) -> None:
+        d = dispatcher()
         try:
-            result = self.fn(self.signals.progress.emit) if self.with_progress else self.fn()
+            if self.progress is not None:
+                result = self.fn(lambda v: d.call.emit(partial(self.progress, v)))
+            else:
+                result = self.fn()
         except BaseException as exc:  # noqa: BLE001 - jeder Fehler geht an den Aufrufer
-            self.signals.err.emit(exc)
+            d.call.emit(partial(self.fail, exc))
         else:
-            self.signals.ok.emit(result)
+            d.call.emit(partial(self.done, result))
 
 
 def run_async(fn: Callable, on_ok: Callable[[Any], None] | None = None,
@@ -41,24 +76,20 @@ def run_async(fn: Callable, on_ok: Callable[[Any], None] | None = None,
               on_progress: Callable[[Any], None] | None = None) -> None:
     """Führt ``fn`` im Thread-Pool aus. Callbacks laufen im UI-Thread, aber nur solange ``owner`` existiert.
     Mit ``on_progress`` bekommt ``fn`` eine ``progress(value)``-Funktion als Argument."""
-    sig = _Signals()
-    _alive.add(sig)
+    dispatcher()  # sicherstellen, dass der Dispatcher im UI-Thread entsteht
 
     def alive() -> bool:
         return owner is None or shiboken6.isValid(owner)
 
     def finish(cb, value):
-        _alive.discard(sig)
         if cb and alive():
-            try:
-                cb(value)
-            except RuntimeError as exc:  # Widget wurde inzwischen gelöscht
-                log.debug("Callback verworfen: %s", exc)
-    sig.ok.connect(lambda v: finish(on_ok, v))
-    sig.err.connect(lambda e: finish(on_err, e))
-    if on_progress:
-        sig.progress.connect(lambda v: alive() and on_progress(v))
-    _pool.start(_Task(fn, sig, on_progress is not None))
+            cb(value)
+
+    def progress(value):
+        if on_progress and alive():
+            on_progress(value)
+    _pool.start(_Task(fn, partial(finish, on_ok), partial(finish, on_err),
+                      progress if on_progress else None))
 
 
 def wait_all(ms: int = 3000) -> None:

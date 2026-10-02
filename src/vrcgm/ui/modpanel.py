@@ -17,8 +17,8 @@ from ..core.actions import ACTIONS, API, LOCAL, NA
 from ..core.location import parse_location
 from ..i18n import tr
 from .tables import Col, RecordModel, Table
-from .widgets import (Button, Chip, FlowLayout, ImageView, KVGrid, SectionCard, confirm, copy_text, gate,
-                      hbox, label, scroll_wrap, vbox)
+from .widgets import (Button, Chip, FlowLayout, ImageView, KVGrid, SectionCard, confirm, copy_text, gate, hbox,
+                      kind_label, label, scroll_wrap, vbox)
 
 VARIANT = {"group_ban": "danger", "group_kick": "warning", "block": "subtle-danger"}
 
@@ -87,7 +87,7 @@ class ModerationPanel(QDialog):
             Col(tr("col.case"), lambda r: r["case_id"], 80),
             Col(tr("col.date"), lambda r: F.fmt_dt(r["created_at"]), 130, sort=lambda r: r["created_at"]),
             Col(tr("col.action"), lambda r: r["action"], 120),
-            Col(tr("col.kind"), lambda r: r["kind"], 100,
+            Col(tr("col.kind"), lambda r: kind_label(r["kind"]), 100,
                 color=lambda r: "success" if r["kind"] == LOCAL else "info"),
             Col(tr("col.reason"), lambda r: r.get("reason") or "–", stretch=True,
                 tooltip=lambda r: f"{r.get('reason') or ''}\n{tr('col.moderator')}: {r.get('moderator_name')}"),

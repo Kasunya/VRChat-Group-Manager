@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QTimer
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QMainWindow, QWidget
@@ -163,6 +164,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.ctx = ctx
         ctx.window = self
+        self.restart_requested = False
         self.setWindowTitle(APP_NAME)
         self.setWindowIcon(app_icon())
         self.resize(1360, 860)
@@ -242,6 +244,29 @@ class MainWindow(QMainWindow):
 
     def logout(self) -> None:
         self.ctx.logout(forget=False)
+
+    # ---------------------------------------------------------------- Neustart / Absturzhinweis
+    def request_restart(self) -> None:
+        """App sauber beenden und neu starten (z. B. nach Sprachwechsel)."""
+        self.restart_requested = True
+        self.close()
+
+    def show_crash_notice(self, report: Path) -> None:
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        from .widgets import Button, Dialog, copy_text, label
+        d = Dialog(self, tr("crash.title"), 520)
+        d.body.addWidget(label(tr("crash.notice"), wrap=True))
+        d.body.addWidget(label(str(report), muted=True, selectable=True, wrap=True))
+        open_btn = Button(tr("crash.open_report"), "file-json")
+        open_btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(report))))
+        copy_btn = Button(tr("crash.copy_report"), "copy")
+        copy_btn.clicked.connect(lambda: (copy_text(report.read_text(encoding="utf-8", errors="replace")),
+                                          copy_btn.setText(tr("common.copied"))))
+        d.buttons.insertWidget(0, open_btn)
+        d.buttons.insertWidget(1, copy_btn)
+        d.add_button(tr("common.close"), "primary", "accept")
+        d.exec()
 
     # ---------------------------------------------------------------- Fenster
     def resizeEvent(self, e):  # noqa: N802

@@ -1,11 +1,15 @@
 """Kennzeichnung aller Aktionen: VRCHAT API / LOCAL / NICHT VERFÜGBAR.
 
 Strikt getrennt: persönlicher User-Block ≠ Instanz-Moderation ≠ Group Kick ≠ Group Ban ≠ lokale Warnung.
+Bezeichnungen und Beschreibungen stehen im Textkatalog (``action.<key>`` / ``action.<key>.desc``).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ..i18n import tr
+
+# Interne Kennungen (werden so auch in der Moderationshistorie gespeichert – nicht übersetzen)
 API = "VRCHAT API"
 LOCAL = "LOCAL"
 NA = "NICHT VERFÜGBAR"
@@ -15,58 +19,47 @@ NA = "NICHT VERFÜGBAR"
 class Action:
     key: str
     kind: str
-    label: str
-    description: str
     permission: str = ""       # benötigtes Gruppenrecht (leer = keins)
     targets_member: bool = False  # Rollenhierarchie gegenüber dem Ziel prüfen
     destructive: bool = False
     needs_reason: bool = False
 
+    @property
+    def label(self) -> str:
+        return tr(f"action.{self.key}")
+
+    @property
+    def description(self) -> str:
+        return tr(f"action.{self.key}.desc")
+
 
 _ACTIONS = [
     # ---- LOCAL
-    Action("warn", LOCAL, "Warnen", "Lokale Warnung. Wird nur in diesem Tool gespeichert, VRChat erfährt davon nichts.",
-           needs_reason=True),
-    Action("note", LOCAL, "Notiz", "Lokale Notiz zum User. Nur in diesem Tool gespeichert.", needs_reason=True),
-    Action("ban_reason", LOCAL, "Ban-Grund", "Lokal gespeicherter Grund zu einem Gruppen-Ban."),
+    Action("warn", LOCAL, needs_reason=True),
+    Action("note", LOCAL, needs_reason=True),
+    Action("ban_reason", LOCAL),
     # ---- GRUPPE (VRChat API)
-    Action("group_kick", API, "Aus Gruppe entfernen",
-           "Entfernt den User aus der GRUPPE (DELETE /groups/{groupId}/members/{userId}). "
-           "Das ist KEIN Kick aus einer Instanz.", "group-members-remove", True, True, True),
-    Action("group_ban", API, "Gruppen-Ban", "Bannt den User aus der Gruppe (POST /groups/{groupId}/bans).",
-           "group-bans-manage", True, True, True),
-    Action("group_unban", API, "Gruppen-Ban aufheben", "Hebt den Gruppen-Ban auf (DELETE /groups/{groupId}/bans/{userId}).",
-           "group-bans-manage", False, True),
-    Action("role_assign", API, "Rolle zuweisen", "PUT /groups/{groupId}/members/{userId}/roles/{roleId}",
-           "group-roles-assign", True),
-    Action("role_remove", API, "Rolle entziehen", "DELETE /groups/{groupId}/members/{userId}/roles/{roleId}",
-           "group-roles-assign", True, True),
-    Action("role_manage", API, "Rollen verwalten", "Rollen erstellen, bearbeiten, löschen, sortieren (/groups/{groupId}/roles).",
-           "group-roles-manage"),
-    Action("request_respond", API, "Beitrittsanfragen bearbeiten", "PUT /groups/{groupId}/requests/{userId}",
-           "group-members-manage"),
-    Action("invite_manage", API, "Einladungen verwalten", "GET/POST /groups/{groupId}/invites, DELETE …/invites/{userId}",
-           "group-invites-manage"),
-    Action("announcement_manage", API, "Ankündigungen/Posts verwalten",
-           "/groups/{groupId}/announcement und /groups/{groupId}/posts", "group-announcement-manage"),
-    Action("audit_view", API, "Audit-Log ansehen", "GET /groups/{groupId}/auditLogs", "group-audit-view"),
-    Action("group_edit", API, "Gruppe bearbeiten", "PUT /groups/{groupId}", "group-data-manage"),
-    Action("bans_view", API, "Bans ansehen", "GET /groups/{groupId}/bans", "group-bans-manage"),
+    Action("group_kick", API, "group-members-remove", True, True, True),
+    Action("group_ban", API, "group-bans-manage", True, True, True),
+    Action("group_unban", API, "group-bans-manage", False, True),
+    Action("role_assign", API, "group-roles-assign", True),
+    Action("role_remove", API, "group-roles-assign", True, True),
+    Action("role_manage", API, "group-roles-manage"),
+    Action("request_respond", API, "group-members-manage"),
+    Action("invite_manage", API, "group-invites-manage"),
+    Action("announcement_manage", API, "group-announcement-manage"),
+    Action("audit_view", API, "group-audit-view"),
+    Action("group_edit", API, "group-data-manage"),
+    Action("bans_view", API, "group-bans-manage"),
     # ---- PERSÖNLICH (VRChat API, nur eigener Account)
-    Action("block", API, "Blockieren", "Persönlicher Block, betrifft NUR deinen Account (POST /auth/user/playermoderations).",
-           destructive=True),
-    Action("unblock", API, "Entblocken", "Block aufheben (PUT /auth/user/unplayermoderate)."),
-    Action("mute", API, "Stummschalten", "Persönliches Stummschalten, betrifft NUR deinen Account."),
-    Action("unmute", API, "Entmuten", "Stummschaltung aufheben (PUT /auth/user/unplayermoderate)."),
+    Action("block", API, destructive=True),
+    Action("unblock", API),
+    Action("mute", API),
+    Action("unmute", API),
     # ---- NICHT VERFÜGBAR
-    Action("instance_kick", NA, "Aus Instanz kicken",
-           "VRChat API unterstützt diese Aktion derzeit nicht direkt. Instanz-Kicks gehen nur im Spiel über das "
-           "Gruppen-Moderationsmenü."),
-    Action("group_privacy", NA, "Privatsphäre ändern",
-           "Das Feld 'privacy' ist laut Spezifikation nicht Teil von PUT /groups/{groupId} (UpdateGroupRequest)."),
-    Action("group_image_upload", NA, "Icon/Banner hochladen",
-           "Für Gruppen-Icons/-Banner gibt es keinen dokumentierten Upload-Zweck (ImagePurpose). "
-           "Vorhandene Datei-IDs (file_…) können gesetzt werden."),
+    Action("instance_kick", NA),
+    Action("group_privacy", NA),
+    Action("group_image_upload", NA),
 ]
 
 ACTIONS: dict[str, Action] = {a.key: a for a in _ACTIONS}

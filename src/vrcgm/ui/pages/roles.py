@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QCheckBox, QGridLayout, QLineEdit, QPlainTextEdit,
 from ...api import ApiError
 from ...core import fields as F
 from ...core.actions import ACTIONS, API
-from ...core.permissions import PERMISSION_LABELS
+from ...core.permissions import KNOWN_PERMISSIONS, permission_label
 from ...i18n import tr
 from ..tables import Col, RecordModel, Table
 from ..widgets import Button, Dialog, KindBadge, confirm, gate, hbox, label, scroll_wrap
@@ -38,12 +38,14 @@ class RoleDialog(Dialog):
         grid.setHorizontalSpacing(16)
         current = set(self.role.get("permissions") or [])
         self.checks: dict[str, QCheckBox] = {}
-        perms = catalog or [{"name": k, "displayName": v, "allowedToAdd": True} for k, v in PERMISSION_LABELS.items()]
-        for i, p in enumerate(sorted(perms, key=lambda p: p.get("displayName") or p.get("name"))):
+        perms = catalog or [{"name": k, "allowedToAdd": True} for k in KNOWN_PERMISSIONS]
+        cat = {p.get("name"): p.get("displayName") for p in perms}
+        perms = sorted(perms, key=lambda p: permission_label(p.get("name") or "", cat).lower())
+        for i, p in enumerate(perms):
             name = p.get("name")
             if not name or name == "*":
                 continue
-            cb = QCheckBox(p.get("displayName") or PERMISSION_LABELS.get(name, name))
+            cb = QCheckBox(permission_label(name, cat))
             cb.setChecked(name in current)
             tip = p.get("help") or name
             if p.get("allowedToAdd") is False:
@@ -111,10 +113,9 @@ class RolesPage(Page):
         ctx.roles_changed.connect(self._render)
 
     def _perm_name(self, p: str) -> str:
-        for c in self.catalog:
-            if c.get("name") == p:
-                return c.get("displayName") or p
-        return PERMISSION_LABELS.get(p, tr("roles.all_perms") if p == "*" else p)
+        if p == "*":
+            return tr("roles.all_perms")
+        return permission_label(p, {c.get("name"): c.get("displayName") for c in self.catalog})
 
     def _perms(self, r: dict) -> str:
         perms = r.get("permissions") or []
@@ -205,7 +206,7 @@ class RolesPage(Page):
 
         def done(_):
             self.ctx.record("role_manage", "", values["name"], source=tr("source.roles"),
-                            details=("Bearbeitet: " if rid else "Erstellt: ") + values["name"], kind=API)
+                            details=tr("details.role_edited" if rid else "details.role_created", name=values["name"]), kind=API)
             self.ctx.toast(tr("roles.saved", name=values["name"]), "success")
             self.ctx.reload_roles(owner=self)
         self.ctx.run(work, done, owner=self)
@@ -218,7 +219,7 @@ class RolesPage(Page):
 
         def done(_):
             self.ctx.record("role_manage", "", r.get("name", ""), source=tr("source.roles"),
-                            details="Gelöscht: " + r.get("name", ""), kind=API)
+                            details=tr("details.role_deleted", name=r.get("name", "")), kind=API)
             self.ctx.toast(tr("roles.deleted", name=r.get("name")), "success")
             self.ctx.reload_roles(owner=self)
         self.ctx.run(lambda: api.groups.delete_role(gid, r["id"]), done, owner=self)

@@ -16,6 +16,7 @@ from urllib.parse import urlparse
 
 import httpx
 
+from ..i18n import tr
 from .errors import ApiError, NetworkError, SessionExpired, error_for
 
 log = logging.getLogger(__name__)
@@ -135,7 +136,7 @@ class VRCClient:
                     self._sleep(min(2 ** (attempt + 1), 30))
                     continue
                 log.warning("Netzwerkfehler bei %s %s: %s", method, path, type(exc).__name__)
-                raise NetworkError(0, "Keine Verbindung zu VRChat. Bitte Internetverbindung prüfen.") from None
+                raise NetworkError(0, tr("api.err.network")) from None
             self._store_cookies(resp)
             status = resp.status_code
             if 200 <= status < 300:
@@ -202,13 +203,13 @@ class VRCClient:
             try:
                 resp = self._http.get(url, headers=headers)
             except httpx.HTTPError:
-                raise NetworkError(0, "Bild konnte nicht geladen werden.") from None
+                raise NetworkError(0, tr("api.err.image")) from None
             finally:
                 self._http.cookies.clear()
             if resp.status_code in REDIRECTS and resp.headers.get("Location"):
                 url = str(httpx.URL(url).join(resp.headers["Location"]))
                 continue
             if resp.status_code != 200:
-                raise ApiError(resp.status_code, f"Bild konnte nicht geladen werden ({resp.status_code}).")
+                raise ApiError(resp.status_code, tr("api.err.image") + f" ({resp.status_code})")
             return resp.content
-        raise ApiError(0, "Zu viele Weiterleitungen.")
+        raise ApiError(0, tr("api.err.redirects"))

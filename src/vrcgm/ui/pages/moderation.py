@@ -11,7 +11,7 @@ from ...core.actions import API, LOCAL
 from ...i18n import tr
 from ...storage.modstore import ModStore
 from ..tables import Col, RecordModel, Table
-from ..widgets import Button, Dialog, KindBadge, KVGrid, SearchField, hbox, label
+from ..widgets import Button, Dialog, KindBadge, KVGrid, SearchField, hbox, kind_label, label
 from .base import Page, StateView
 
 
@@ -25,8 +25,8 @@ class ModerationPage(Page):
         self.search.textChanged.connect(self.reload)
         self.kind = QComboBox()
         self.kind.addItem(tr("modpage.all_kinds"), "")
-        self.kind.addItem("LOCAL", LOCAL)
-        self.kind.addItem("VRCHAT API", API)
+        self.kind.addItem(kind_label(LOCAL), LOCAL)
+        self.kind.addItem(kind_label(API), API)
         self.kind.currentIndexChanged.connect(self.reload)
         self.action = QComboBox()
         self.action.setMinimumWidth(170)
@@ -57,7 +57,7 @@ class ModerationPage(Page):
             Col(tr("col.case"), lambda r: r["case_id"], 90),
             Col(tr("col.date"), lambda r: F.fmt_dt(r["created_at"]), 130, sort=lambda r: r["created_at"]),
             Col(tr("col.action"), lambda r: r["action"], 150),
-            Col(tr("col.kind"), lambda r: r["kind"], 110, color=lambda r: "success" if r["kind"] == LOCAL else "info"),
+            Col(tr("col.kind"), lambda r: kind_label(r["kind"]), 110, color=lambda r: "success" if r["kind"] == LOCAL else "info"),
             Col(tr("col.user"), lambda r: r.get("user_name") or r.get("user_id") or "–", 180),
             Col(tr("col.reason"), lambda r: r.get("reason") or r.get("details") or "–", stretch=True,
                 tooltip=lambda r: (r.get("reason") or "") + ("\n" + r["details"] if r.get("details") else "")),

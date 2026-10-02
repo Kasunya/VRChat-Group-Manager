@@ -13,6 +13,7 @@ from collections import deque
 from datetime import datetime
 from pathlib import Path
 
+from ..i18n import tr
 from .procs import is_process_running
 
 log = logging.getLogger(__name__)
@@ -151,7 +152,7 @@ class LogWatcher:
         with self._lock:
             f = self.newest_log()
             if f is None:
-                self.error = f"Keine VRChat-Logdatei gefunden in {self.log_dir}"
+                self.error = tr("logwatcher.no_log", dir=self.log_dir)
                 return
             if f != self.current_file:
                 self.current_file, self._pos, self._buf = f, 0, ""
@@ -188,7 +189,7 @@ class LogWatcher:
             try:
                 self.poll()
             except OSError as exc:
-                self.error = f"Log konnte nicht gelesen werden: {exc}"
+                self.error = tr("logwatcher.read_error", error=exc)
             except Exception:  # noqa: BLE001 - Watcher darf nie sterben
                 log.exception("LogWatcher-Fehler")
             self._stop.wait(self.interval)

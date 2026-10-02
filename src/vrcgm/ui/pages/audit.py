@@ -7,44 +7,19 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QDateEdit, QLineEdit
 from ...api import ApiError
 from ...core import fields as F
 from ...core.actions import API
-from ...i18n import tr
+from ...i18n import has_text, tr
 from ..tables import Col, RecordModel, Table
 from ..widgets import Button, Dialog, KindBadge, KVGrid, SearchField, copy_text, hbox, json_pretty, label
 from .base import Page, StateView
 
-EVENT_LABELS = {
-    "group.update": "GRUPPE BEARBEITET",
-    "group.member.join": "BEIGETRETEN",
-    "group.member.leave": "VERLASSEN",
-    "group.member.remove": "AUS GRUPPE ENTFERNT",
-    "group.member.role.assign": "ROLLE ZUGEWIESEN",
-    "group.member.role.unassign": "ROLLE ENTZOGEN",
-    "group.member.user.update": "MITGLIED BEARBEITET",
-    "group.user.ban": "GEBANNT",
-    "group.user.unban": "ENTBANNT",
-    "group.role.create": "ROLLE ERSTELLT",
-    "group.role.update": "ROLLE BEARBEITET",
-    "group.role.delete": "ROLLE GELÖSCHT",
-    "group.invite.create": "EINGELADEN",
-    "group.invite.cancel": "EINLADUNG ZURÜCKGEZOGEN",
-    "group.request.create": "BEITRITTSANFRAGE",
-    "group.request.reject": "ANFRAGE ABGELEHNT",
-    "group.request.block": "ANFRAGE BLOCKIERT",
-    "group.instance.create": "INSTANZ ERSTELLT",
-    "group.instance.close": "INSTANZ GESCHLOSSEN",
-    "group.instance.kick": "AUS INSTANZ GEKICKT",
-    "group.instance.warn": "IN INSTANZ GEWARNT",
-    "group.post.create": "POST ERSTELLT",
-    "group.post.delete": "POST GELÖSCHT",
-    "group.announcement.create": "ANKÜNDIGUNG ERSTELLT",
-    "group.announcement.delete": "ANKÜNDIGUNG GELÖSCHT",
-}
 EVENT_COLORS = {"ban": "danger", "remove": "danger", "kick": "danger", "unban": "success", "join": "success",
                 "assign": "accent", "unassign": "warning", "leave": "text_muted", "warn": "warning"}
 
 
 def event_label(t: str) -> str:
-    return EVENT_LABELS.get(t, t.replace("group.", "").replace(".", " ").upper())
+    """Lesbarer Name aus dem Textkatalog (``audit.ev.<typ>``); unbekannte Typen werden aus der ID gebildet."""
+    key = f"audit.ev.{t}"
+    return tr(key) if has_text(key) else t.replace("group.", "").replace(".", " ").upper()
 
 
 def event_color(t: str) -> str:

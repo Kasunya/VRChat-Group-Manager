@@ -169,7 +169,7 @@ class PostsPage(Page):
         api, gid = self.ctx.api, self.ctx.group_id
 
         def done(_):
-            self._log("Ankündigung: " + v["title"])
+            self._log(tr("details.announcement_created", title=v["title"]))
             self.ctx.toast(tr("posts.saved"), "success")
             self.refresh(silent=True)
         self.ctx.run(lambda: api.groups.create_announcement(gid, v["title"], v["text"], v["sendNotification"]),
@@ -181,7 +181,7 @@ class PostsPage(Page):
         api, gid = self.ctx.api, self.ctx.group_id
 
         def done(_):
-            self._log("Ankündigung gelöscht")
+            self._log(tr("details.announcement_deleted"))
             self.refresh(silent=True)
         self.ctx.run(lambda: api.groups.delete_announcement(gid), done, owner=self)
 
@@ -199,7 +199,7 @@ class PostsPage(Page):
             return api.groups.update_post(gid, pid, v) if pid else api.groups.create_post(gid, v)
 
         def done(_):
-            self._log(("Post bearbeitet: " if pid else "Post erstellt: ") + v["title"])
+            self._log(tr("details.post_edited" if pid else "details.post_created", title=v["title"]))
             self.ctx.toast(tr("posts.saved"), "success")
             self.refresh(silent=True)
         self.ctx.run(work, done, owner=self)
@@ -211,6 +211,6 @@ class PostsPage(Page):
         api, gid = self.ctx.api, self.ctx.group_id
 
         def done(_):
-            self._log("Post gelöscht: " + p.get("title", ""))
+            self._log(tr("details.post_deleted", title=p.get("title", "")))
             self.refresh(silent=True)
         self.ctx.run(lambda: api.groups.delete_post(gid, p["id"]), done, owner=self)

@@ -9,13 +9,13 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QGridLayout, QLineEdit,
                                QSpinBox, QStackedWidget, QWidget)
 
-from ... import APP_NAME, __version__
+from ... import APP_NAME, __version__, crash, i18n
 from ...i18n import tr
 from ...storage import paths
 from ...storage.backup import EXTENSION, BackupError, export_backup, import_backup
 from .. import anim
 from ..images import images
-from ..theme import EDITABLE_TOKENS, PRESETS, theme
+from ..theme import EDITABLE_TOKENS, PRESETS, preset_display_name, theme
 from ..widgets import (Button, ColorButton, KVGrid, SectionCard, Segmented, confirm, hbox, label, scroll_wrap,
                        vbox)
 from .base import Page
@@ -53,6 +53,24 @@ class SettingsPage(Page):
     # ================================================================ Darstellung
     def _appearance(self, lay) -> None:
         t = theme()
+        # ---- Sprache
+        langc = SectionCard(tr("set.language"))
+        self.lang = QComboBox()
+        self.lang.setMinimumWidth(240)
+        self.lang.addItem(tr("set.language_auto"), "")
+        for code, name in i18n.languages().items():
+            self.lang.addItem(name, code)
+        self.lang.setCurrentIndex(max(0, self.lang.findData(self.ctx.settings.get("language") or "")))
+        self.lang.currentIndexChanged.connect(self._language_changed)
+        self.restart_btn = Button(tr("set.restart_now"), "refresh-cw", "primary")
+        self.restart_btn.clicked.connect(lambda: self.window().request_restart())
+        self.restart_note = label(tr("set.language_restart"), muted=True, wrap=True)
+        self.restart_btn.setVisible(False)
+        self.restart_note.setVisible(False)
+        langc.body.addLayout(hbox(self.lang, self.restart_btn, "stretch"))
+        langc.body.addWidget(self.restart_note)
+        lay.addWidget(langc)
+
         presets = SectionCard(tr("set.theme"))
         self.preset = QComboBox()
         self.preset.setMinimumWidth(240)
@@ -107,12 +125,20 @@ class SettingsPage(Page):
         lay.addWidget(layout)
         self._sync_appearance()
 
+    def _language_changed(self) -> None:
+        code = self.lang.currentData() or ""
+        self.ctx.settings.set("language", code)
+        effective = code or i18n.detect_system_language()
+        changed = effective != i18n.current()
+        self.restart_btn.setVisible(changed)
+        self.restart_note.setVisible(changed)
+
     def _sync_appearance(self) -> None:
         t = theme()
         self.preset.blockSignals(True)
         self.preset.clear()
         for name in t.all_presets():
-            self.preset.addItem(name + ("" if name in PRESETS else "  ★"), name)
+            self.preset.addItem(preset_display_name(name) + ("" if name in PRESETS else "  ★"), name)
         self.preset.setCurrentIndex(max(0, self.preset.findData(t.preset_name)))
         self.preset.blockSignals(False)
         self.delete_theme.setEnabled(t.preset_name not in PRESETS)
@@ -252,6 +278,16 @@ class SettingsPage(Page):
         folders.body.addLayout(hbox(d1, d2, "stretch"))
         lay.addWidget(folders)
 
+        crashc = SectionCard(tr("set.crash"))
+        crashc.body.addWidget(label(tr("set.crash_hint"), muted=True, wrap=True))
+        self.crash_info = label("", muted=True)
+        open_crash = Button(tr("set.crash_open"), "folder-open")
+        open_crash.clicked.connect(lambda: open_folder(paths.logs_dir() / "crash"))
+        copy_crash = Button(tr("set.crash_copy_latest"), "copy")
+        copy_crash.clicked.connect(self._copy_latest_crash)
+        crashc.body.addLayout(hbox(self.crash_info, "stretch", copy_crash, open_crash))
+        lay.addWidget(crashc)
+
         acc = SectionCard(tr("set.accounts"))
         acc.body.addWidget(label(tr("set.accounts_hint"), muted=True, wrap=True))
         forget = Button(tr("set.forget_session"), "log-out", "subtle-danger")
@@ -265,6 +301,20 @@ class SettingsPage(Page):
         except OSError:
             mb = 0
         self.cache_info.setText(tr("set.cache_size", mb=f"{mb:.1f}"))
+        rep = crash.reporter()
+        reports = rep.reports() if rep else []
+        self.crash_info.setText(tr("set.crash_count", n=len(reports)) +
+                                (f" · {reports[0].name}" if reports else ""))
+
+    def _copy_latest_crash(self) -> None:
+        from ..widgets import copy_text
+        rep = crash.reporter()
+        reports = rep.reports() if rep else []
+        if not reports:
+            self.ctx.toast(tr("set.crash_none"), "info")
+            return
+        copy_text(reports[0].read_text(encoding="utf-8", errors="replace"))
+        self.ctx.toast(tr("set.crash_copied"), "success")
 
     def _export_db(self) -> None:
         from datetime import datetime

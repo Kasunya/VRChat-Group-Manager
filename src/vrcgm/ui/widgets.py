@@ -281,15 +281,21 @@ class Chip(QLabel):
                            f" border-radius: 9px; font-size: {max(10, t.font_size - 2)}px; font-weight: 600; }}")
 
 
-KIND_STYLE = {API: ("info", "VRCHAT API"), LOCAL: ("success", "LOCAL"), NA: ("warning", "⚠ NICHT VERFÜGBAR")}
+KIND_STYLE = {API: ("info", "kind.api"), LOCAL: ("success", "kind.local"), NA: ("warning", "kind.na")}
+
+
+def kind_label(kind: str) -> str:
+    """Anzeigename einer Kennzeichnung (intern bleibt die Kennung unverändert gespeichert)."""
+    style = KIND_STYLE.get(kind)
+    return tr(style[1]) if style else kind
 
 
 class KindBadge(Chip):
     """Sichtbare Kennzeichnung: VRCHAT API / LOCAL / NICHT VERFÜGBAR."""
 
     def __init__(self, kind: str, suffix: str = "", parent=None):
-        token, text = KIND_STYLE.get(kind, ("text_muted", kind))
-        super().__init__(text + (f" · {suffix}" if suffix else ""), token, parent=parent)
+        token = KIND_STYLE.get(kind, ("text_muted", ""))[0]
+        super().__init__(kind_label(kind) + (f" · {suffix}" if suffix else ""), token, parent=parent)
         self.setToolTip({API: tr("kind.api.tip"), LOCAL: tr("kind.local.tip"), NA: tr("kind.na.tip")}.get(kind, ""))
 
 

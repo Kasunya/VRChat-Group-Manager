@@ -46,7 +46,8 @@ def fmt_dt(value: Any, with_time: bool = True) -> str:
         return "–"
     if dt.tzinfo:
         dt = dt.astimezone()
-    return dt.strftime("%d.%m.%Y %H:%M" if with_time else "%d.%m.%Y")
+    from ..i18n import tr
+    return dt.strftime(tr("fmt.datetime") if with_time else tr("fmt.date"))
 
 
 # ---------------------------------------------------------------- User

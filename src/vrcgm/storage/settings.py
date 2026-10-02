@@ -19,7 +19,7 @@ DEFAULTS: dict[str, Any] = {
     "refresh_lists": 120,         # Bans, Requests, Invites
     "vrchat_log_dir": "",         # leer = automatisch
     "mass_ban_delay": 1.5,
-    "language": "de",
+    "language": "",               # leer = Systemsprache
     "window_geometry": "",
 }
 

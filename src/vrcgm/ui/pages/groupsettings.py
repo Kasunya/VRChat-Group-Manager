@@ -174,7 +174,7 @@ class GroupSettingsPage(Page):
             else:
                 self.ctx.group.update(changes)
             self.ctx.record("group_edit", "", F.group_name(self.ctx.group), source=tr("source.groupsettings"),
-                            details="Geändert: " + ", ".join(changes))
+                            details=tr("details.group_changed", fields=", ".join(changes)))
             self.ctx.toast(tr("gs.saved"), "success")
             self.fill()
         self.ctx.run(lambda: api.groups.update(gid, changes), done, owner=self)

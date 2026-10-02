@@ -12,27 +12,19 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Iterable
 
+from ..i18n import has_text, tr
 from . import fields as F
 from .actions import ACTIONS, NA
 
 INF = float("inf")
 
-PERMISSION_LABELS = {
-    "group-announcement-manage": "Ankündigungen verwalten",
-    "group-audit-view": "Audit-Log ansehen",
-    "group-bans-manage": "Bans verwalten",
-    "group-data-manage": "Gruppendaten verwalten",
-    "group-default-role-manage": "Standardrolle verwalten",
-    "group-galleries-manage": "Galerien verwalten",
-    "group-instance-manage": "Instanzen verwalten",
-    "group-instance-moderate": "Instanzen moderieren",
-    "group-invites-manage": "Einladungen verwalten",
-    "group-members-manage": "Mitglieder verwalten",
-    "group-members-remove": "Mitglieder entfernen",
-    "group-members-viewall": "Alle Mitglieder sehen",
-    "group-roles-assign": "Rollen zuweisen",
-    "group-roles-manage": "Rollen verwalten",
-}
+# Bekannte Gruppenrechte (Anzeigenamen im Textkatalog unter ``perm.<name>``)
+KNOWN_PERMISSIONS = (
+    "group-announcement-manage", "group-audit-view", "group-bans-manage", "group-data-manage",
+    "group-default-role-manage", "group-galleries-manage", "group-instance-manage", "group-instance-moderate",
+    "group-invites-manage", "group-members-manage", "group-members-remove", "group-members-viewall",
+    "group-roles-assign", "group-roles-manage",
+)
 
 MANAGEMENT_PERMISSIONS = {"*", "group-bans-manage", "group-members-remove", "group-members-manage",
                           "group-roles-assign", "group-roles-manage", "group-data-manage", "group-audit-view",
@@ -40,9 +32,12 @@ MANAGEMENT_PERMISSIONS = {"*", "group-bans-manage", "group-members-remove", "gro
 
 
 def permission_label(perm: str, catalog: dict | None = None) -> str:
+    """Übersetzter Name; unbekannte Rechte mit dem (englischen) Namen aus der API."""
+    if has_text(f"perm.{perm}"):
+        return tr(f"perm.{perm}")
     if catalog and catalog.get(perm):
         return catalog[perm]
-    return PERMISSION_LABELS.get(perm, perm)
+    return perm
 
 
 def has_management(perms: Iterable[str]) -> bool:
@@ -89,24 +84,24 @@ class GroupContext:
         return self.rank_of(self.my_role_ids, self.my_user_id)
 
     def missing(self, perm: str) -> Check:
-        return Check(False, f"Dafür fehlt deiner Rolle die Berechtigung „{permission_label(perm, self.catalog)}“.")
+        return Check(False, tr("perm.missing", perm=permission_label(perm, self.catalog)))
 
     def check(self, action_key: str, target: dict | None = None, role_id: str = "") -> Check:
         """Prüft eine Aktion. ``target`` ist ein Gruppenmitglied (dict) oder None."""
         action = ACTIONS[action_key]
         if action.kind == NA:
-            return Check(False, f"⚠ NICHT VERFÜGBAR: {action.description}")
+            return Check(False, tr("perm.not_available", desc=action.description))
         if action.permission and not self.has(action.permission):
             return self.missing(action.permission)
         if action.targets_member and target is not None:
             tid = F.member_user_id(target) or F.user_id(target)
             if tid and tid == self.my_user_id:
-                return Check(False, "Diese Aktion kannst du nicht auf dich selbst anwenden.")
+                return Check(False, tr("perm.self"))
             if tid and self.owner_id and tid == self.owner_id:
-                return Check(False, "Der Gruppen-Owner kann nicht moderiert werden.")
+                return Check(False, tr("perm.owner"))
             target_rank = self.rank_of(F.member_role_ids(target), tid)
             if not self.my_rank < target_rank:
-                return Check(False, "Rollenhierarchie: Das Mitglied hat eine gleich hohe oder höhere Rolle als du.")
+                return Check(False, tr("perm.hierarchy_member"))
         if role_id and action_key in ("role_assign", "role_remove", "role_manage"):
             role = self.roles.get(role_id) or {}
             if role.get("defaultRole"):
@@ -114,7 +109,7 @@ class GroupContext:
                     if not self.has("group-default-role-manage"):
                         return self.missing("group-default-role-manage")
                     return Check(True)
-                return Check(False, "Die Standardrolle wird von VRChat automatisch vergeben.")
+                return Check(False, tr("perm.default_role"))
             if not self.my_rank < self.role_order(role_id) and self.role_order(role_id) != INF:
-                return Check(False, "Rollenhierarchie: Du kannst nur Rollen unterhalb deiner höchsten Rolle vergeben.")
+                return Check(False, tr("perm.hierarchy_role"))
         return Check(True)

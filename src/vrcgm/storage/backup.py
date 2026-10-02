@@ -17,6 +17,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .. import __version__
+from ..i18n import tr
 from .db import EXPORT_TABLES, SCHEMA_VERSION, Database, now_iso
 
 FORMAT_ID = "vrcgm-backup"
@@ -82,9 +83,9 @@ def read_backup(path: Path | str) -> tuple[dict, dict[str, list[dict]]]:
         with zipfile.ZipFile(path) as zf:
             manifest = json.loads(zf.read("manifest.json"))
             if manifest.get("format") != FORMAT_ID:
-                raise BackupError("Die Datei ist keine VRCGM-Datensicherung.")
+                raise BackupError(tr("backup.err.format"))
             if int(manifest.get("format_version", 0)) > FORMAT_VERSION:
-                raise BackupError("Die Sicherung stammt aus einer neueren App-Version. Bitte App aktualisieren.")
+                raise BackupError(tr("backup.err.newer"))
             data = {}
             for table in EXPORT_TABLES:
                 name = f"data/{table}.json"
@@ -92,7 +93,7 @@ def read_backup(path: Path | str) -> tuple[dict, dict[str, list[dict]]]:
                     data[table] = json.loads(zf.read(name)).get("rows", [])
             return manifest, data
     except (zipfile.BadZipFile, KeyError, ValueError) as exc:
-        raise BackupError(f"Die Sicherung ist beschädigt oder unvollständig ({type(exc).__name__}).") from None
+        raise BackupError(tr("backup.err.corrupt", error=type(exc).__name__)) from None
 
 
 def import_backup(db: Database, path: Path | str, replace: bool = False) -> dict:
@@ -126,7 +127,7 @@ def import_backup(db: Database, path: Path | str, replace: bool = False) -> dict
                         while conn.execute("SELECT 1 FROM mod_cases WHERE case_id=?", (f"C-{k:05d}",)).fetchone():
                             k += 1
                         row["case_id"] = f"C-{k:05d}"
-                        row["details"] = ((row.get("details") or "") + f" [importiert, ursprünglich {old}]").strip()
+                        row["details"] = ((row.get("details") or "") + " " + tr("backup.imported_from", old=old)).strip()
                     conn.execute(f"INSERT INTO mod_cases({','.join(cols)}) VALUES({','.join('?' * len(cols))})",
                                  tuple(row[c] for c in cols))
                 else:

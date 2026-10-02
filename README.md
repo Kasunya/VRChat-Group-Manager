@@ -44,6 +44,18 @@ Tabelle (`data/mod_cases.json`, `data/ban_notes.json`, `data/settings.json`, `da
 Import wahlweise *zusammenführen* (ohne Duplikate) oder *ersetzen*.
 Logins/Sessions sind **nie** im Export enthalten. Die Moderationshistorie lässt sich zusätzlich als CSV/JSON exportieren.
 
+## Sprache
+
+Deutsch und Englisch (*Einstellungen → Darstellung → Sprache*, Standard: Systemsprache). Neue Sprache:
+`src/vrcgm/i18n/<code>.py` mit denselben Schlüsseln wie `de.py` anlegen und in `i18n/__init__.py` eintragen –
+ein Test prüft Vollständigkeit und Platzhalter.
+
+## Absturzberichte
+
+Bei Abstürzen (auch nativen in Qt) schreibt die App einen Bericht nach
+`%LOCALAPPDATA%\VRChatGroupManager\logs\crash\`. Beim nächsten Start erscheint ein Hinweis mit „Bericht öffnen“ /
+„Bericht kopieren“; außerdem unter *Einstellungen → Daten → Absturzberichte*. Berichte enthalten keine Logins/Tokens.
+
 ## Sicherheit
 
 - Passwörter werden nie gespeichert. Sessions (Cookies) liegen mit Windows DPAPI verschlüsselt in der Datenbank.

@@ -8,6 +8,8 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import QApplication
 
+from ..i18n import tr
+
 COLOR_TOKENS = ("bg", "sidebar", "panel", "panel_alt", "hover", "border", "text", "text_muted",
                 "accent", "accent_text", "danger", "warning", "success", "info", "input_bg")
 
@@ -44,6 +46,14 @@ PRESETS: dict[str, dict] = {
 }
 
 DEFAULT_PRESET = "Dunkel (VRCX)"
+# Preset-Namen sind gespeicherte Kennungen; angezeigt wird die Übersetzung (``theme.preset.<key>``)
+PRESET_KEYS = {"Dunkel (VRCX)": "dark", "Hell": "light", "AMOLED-Schwarz": "amoled", "Nord": "nord",
+               "Mitternachtsblau": "midnight"}
+
+
+def preset_display_name(name: str) -> str:
+    key = PRESET_KEYS.get(name)
+    return tr(f"theme.preset.{key}") if key else name
 DEFAULT_LAYOUT = {"font_size": 13, "radius": 10, "font_family": "Segoe UI"}
 
 
@@ -186,7 +196,7 @@ class ThemeManager(QObject):
         data = json.loads(text)
         tokens = data.get("tokens") if isinstance(data, dict) else None
         if not isinstance(tokens, dict):
-            raise ValueError("Keine gültige Theme-Datei.")
+            raise ValueError(tr("theme.err.invalid"))
         clean = {k: v for k, v in tokens.items()
                  if (k in COLOR_TOKENS and QColor(str(v)).isValid()) or k in DEFAULT_LAYOUT}
         name = name or str(data.get("name") or "Importiertes Theme")

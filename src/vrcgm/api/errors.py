@@ -1,12 +1,9 @@
 """Fehlerklassen der API-Schicht. Meldungen enthalten nie Cookies oder Tokens."""
 from __future__ import annotations
 
-ERROR_TEXT = {
-    401: "VRChat Session abgelaufen. Bitte erneut anmelden.",
-    403: "Keine Berechtigung. Deine aktuelle VRChat-Gruppenrolle darf diese Aktion nicht ausführen.",
-    404: "Objekt/User/Gruppe nicht gefunden.",
-    429: "VRChat Rate Limit erreicht. Wartezeit wird eingehalten.",
-}
+from ..i18n import tr
+
+KNOWN_STATUS = (401, 403, 404, 429)
 
 
 class ApiError(Exception):
@@ -48,7 +45,7 @@ class InvalidCredentials(ApiError):
 
 def error_for(status: int, server_message: str = "") -> ApiError:
     """Erzeugt die passende Fehlerklasse mit deutschem Text."""
-    text = ERROR_TEXT.get(status)
+    text = tr(f"api.err.{status}") if status in KNOWN_STATUS else ""
     if status == 401:
         return SessionExpired(401, text, server_message)
     if status == 403:
@@ -58,6 +55,6 @@ def error_for(status: int, server_message: str = "") -> ApiError:
     if status == 429:
         return RateLimited(429, text, server_message)
     if status >= 500:
-        return ApiError(status, f"VRChat-Serverfehler ({status}). Bitte später erneut versuchen.", server_message)
+        return ApiError(status, tr("api.err.server", status=status), server_message)
     detail = f": {server_message}" if server_message else ""
-    return ApiError(status, f"VRChat-Fehler {status}{detail}", server_message)
+    return ApiError(status, tr("api.err.other", status=status, detail=detail), server_message)

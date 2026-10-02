@@ -293,7 +293,7 @@ class AppContext(QObject):
         }
         details = ""
         if role_id:
-            details = f"Rolle: {(self.roles.get(role_id) or {}).get('name', role_id)}"
+            details = tr("details.role", role=(self.roles.get(role_id) or {}).get("name", role_id))
 
         def ok(res):
             self.record(action_key, user_id, user_name, reason, source, "ok", details)

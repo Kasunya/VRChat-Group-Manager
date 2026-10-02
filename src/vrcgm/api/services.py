@@ -7,6 +7,7 @@ import re
 from typing import Any, Callable
 from urllib.parse import quote
 
+from ..i18n import tr
 from .client import VRCClient
 from .errors import ApiError, InvalidCredentials, SessionExpired
 
@@ -41,7 +42,7 @@ class AuthService:
             data = self.c.request("GET", "/auth/user", headers={"Authorization": f"Basic {token}"},
                                   notify_expired=False)
         except SessionExpired as exc:
-            raise InvalidCredentials(401, "Benutzername/E-Mail oder Passwort falsch.", exc.server_message) from None
+            raise InvalidCredentials(401, tr("api.err.credentials"), exc.server_message) from None
         data = data or {}
         if "requiresTwoFactorAuth" in data:
             return LoginResult(two_factor=list(data.get("requiresTwoFactorAuth") or []))
@@ -58,7 +59,7 @@ class AuthService:
     def current_user(self, notify_expired: bool = True) -> dict:
         data = self.c.request("GET", "/auth/user", notify_expired=notify_expired) or {}
         if "requiresTwoFactorAuth" in data:
-            raise SessionExpired(401, "2FA erforderlich – Session ist nicht vollständig angemeldet.")
+            raise SessionExpired(401, tr("api.err.2fa_pending"))
         return data
 
     def logout(self) -> None:
