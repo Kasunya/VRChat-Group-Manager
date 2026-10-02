@@ -1,0 +1,6 @@
+# Laufzeit (mit Versionen aus pyproject.toml abgestimmt; feste Versionen = reproduzierbare Builds)
+PySide6-Essentials==6.11.2
+httpx==0.28.1
+# Build & Tests
+pyinstaller==6.22.3
+pytest==9.1.1

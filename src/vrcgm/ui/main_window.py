@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 
 from PySide6.QtCore import QByteArray, QTimer
-from PySide6.QtWidgets import QHBoxLayout, QMainWindow, QWidget
+from PySide6.QtWidgets import QApplication, QHBoxLayout, QMainWindow, QWidget
 
 from .. import APP_NAME
 from ..api import SessionExpired, VRChatApi
@@ -256,3 +256,4 @@ class MainWindow(QMainWindow):
             log.exception("Fehler beim Beenden")
         self.ctx.watcher.stop()
         super().closeEvent(e)
+        QApplication.quit()  # offene Moderationspanels schließen mit (auch beim Beenden durch den Installer)

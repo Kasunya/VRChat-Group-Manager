@@ -7,3 +7,4 @@ dist/
 .pytest_cache/
 installer/Output/
 legacy/*.exe
+src/vrcgm/_version.py

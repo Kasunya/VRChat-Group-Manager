@@ -1,0 +1,27 @@
+# Changelog
+
+## 1.0.0 – 2026-10-02
+
+Kompletter Neuaufbau als native Windows-App (PySide6) mit Installer.
+
+### Neu
+- Oberfläche im VRCX-Stil: einklappbare Seitenleiste mit gleitendem Indikator, Karten, Skeletons, Toasts,
+  weiche Seitenwechsel und Hover-Übergänge; Bilder blenden beim Laden ein.
+- Themes: Dunkel (VRCX), Hell, AMOLED-Schwarz, Nord, Mitternachtsblau; Akzent- und Einzelfarben, Schriftgröße,
+  Eckenradius live änderbar; Themes als JSON exportieren/importieren; respektiert „Animationen reduzieren“.
+- Automatik: Auto-Login mit letztem Account, Gruppen + Rechte werden automatisch geladen, letzte Gruppe öffnet sich,
+  VRChat-Logordner wird automatisch gefunden, Aktualisierung nur der sichtbaren Seite.
+- Dashboard, Ban-Liste (mit lokalen Gründen), Beitrittsanfragen, Einladungen, Rollen (CRUD, Rechte, Reihenfolge),
+  Gruppeneinstellungen (inkl. Regeln), Ankündigung & Posts, Audit-Log mit Typen/Filtern/Seiten,
+  Moderationsübersicht mit Case-IDs und CSV/JSON-Export.
+- Rechteprüfung vor jeder Aktion (Gruppenrechte + Rollenhierarchie), ausgegraute Aktionen mit Begründung.
+- Massen-Ban löst Usernamen/Links zu IDs auf und zeigt vor dem Bannen eine Vorschau.
+- Datenbank (SQLite) mit Exportformat `.vrcgm` (ZIP + JSON) und täglicher automatischer Sicherung.
+- Installer/Uninstaller (Inno Setup), Installation ohne Adminrechte, Update ohne Datenverlust.
+
+### Sicherheit
+- Sessions DPAPI-verschlüsselt; `accounts.json` aus dem Altbestand wird migriert und gelöscht.
+- Tokens werden in Logs und Fehlerdetails geschwärzt.
+
+### Entfernt
+- customtkinter-Oberfläche und `vrchatapi`-SDK (Altbestand in `legacy/`).
