@@ -4,7 +4,7 @@ import re
 
 APP_NAME = "VRChat Group Manager"
 APP_ID = "VRChatGroupManager"
-CONTACT = "https://github.com/vrchatapi/specification"
+CONTACT = "https://github.com/Kasunya"  # Kontakt für VRChat (Pflichtangabe im User-Agent)
 
 
 def _read_version() -> str:
