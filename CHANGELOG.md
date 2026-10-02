@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1 – 2026-10-02
+
+### Behoben
+- Absturzmeldung „Internal C++ object (QVariantAnimation) already deleted“ beim erneuten Überfahren von
+  Karten, Buttons, Seitenleiste und Tabellenzeilen. Hover-Animationen werden jetzt pro Element wiederverwendet.
+
 ## 1.0.0 – 2026-10-02
 
 Kompletter Neuaufbau als native Windows-App (PySide6) mit Installer.

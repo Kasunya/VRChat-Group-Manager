@@ -21,7 +21,7 @@ class NavButton(QAbstractButton):
         self.active = False
         self.collapsed = False
         self._hover = 0.0
-        self._anim = None
+        self._fader = anim.Fader(self, self._set, 150)
         self.setCursor(Qt.PointingHandCursor)
         self.setFixedHeight(40)
         self.setToolTip(text)
@@ -38,9 +38,7 @@ class NavButton(QAbstractButton):
         super().leaveEvent(e)
 
     def _run(self, target):
-        if self._anim:
-            self._anim.stop()
-        self._anim = anim.variant(self._hover, target, 150, self._set, self)
+        self._fader.to(target)
 
     def _set(self, v):
         self._hover = float(v)

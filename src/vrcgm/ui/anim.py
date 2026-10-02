@@ -87,6 +87,32 @@ def variant(start, end, ms: int, on_value, parent=None, on_done=None) -> QVarian
     return a
 
 
+class Fader:
+    """Wiederverwendbare Übergangsanimation eines Werts (z. B. Hover 0…1).
+    Die Animation gehört dem Widget und wird nie automatisch gelöscht – sicher bei schnellem Hin- und Herfahren."""
+
+    def __init__(self, owner, on_value, ms: int = 150, value: float = 0.0):
+        self.value = value
+        self._on_value = on_value
+        self._anim = QVariantAnimation(owner)
+        self._anim.setDuration(ms)
+        self._anim.setEasingCurve(EASE)
+        self._anim.valueChanged.connect(self._set)
+
+    def _set(self, v) -> None:
+        self.value = float(v)
+        self._on_value(self.value)
+
+    def to(self, target: float) -> None:
+        self._anim.stop()
+        if not enabled():
+            self._set(target)
+            return
+        self._anim.setStartValue(self.value)
+        self._anim.setEndValue(float(target))
+        self._anim.start()
+
+
 class FadeStack(QStackedWidget):
     """QStackedWidget mit weichem Einblenden beim Seitenwechsel."""
 

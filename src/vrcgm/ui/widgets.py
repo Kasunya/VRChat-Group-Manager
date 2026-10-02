@@ -4,8 +4,7 @@ from __future__ import annotations
 import json
 from typing import Callable, Iterable
 
-from PySide6.QtCore import (QEasingCurve, QPoint, QPropertyAnimation, QRect, QRectF, QSize, Qt, QTimer,
-                            QVariantAnimation, Signal)
+from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (QColor, QFontMetrics, QGuiApplication, QImage, QLinearGradient, QPainter,
                            QPainterPath, QPen, QPixmap)
 from PySide6.QtWidgets import (QCheckBox, QColorDialog, QDialog, QFrame, QGraphicsOpacityEffect, QGridLayout,
@@ -97,7 +96,7 @@ class Button(QPushButton):
         super().__init__(text, parent)
         self.variant, self.icon_name, self.small = variant, icon, small
         self._hover = 0.0
-        self._anim: QVariantAnimation | None = None
+        self._fader = anim.Fader(self, self._set_hover, 150)
         self.setCursor(Qt.PointingHandCursor)
         self.setFixedHeight(32 if small else 36)
         if tooltip:
@@ -138,9 +137,7 @@ class Button(QPushButton):
         super().leaveEvent(e)
 
     def _animate(self, target: float) -> None:
-        if self._anim:
-            self._anim.stop()
-        self._anim = anim.variant(self._hover, target, 150, self._set_hover, self)
+        self._fader.to(target)
 
     def _set_hover(self, v) -> None:
         self._hover = float(v)
@@ -195,7 +192,7 @@ class Card(QFrame):
         super().__init__(parent)
         self.hoverable, self.alt = hoverable, alt
         self._hover = 0.0
-        self._anim = None
+        self._fader = anim.Fader(self, self._set, 180)
         self.setAttribute(Qt.WA_StyledBackground, False)
         self.lay = QVBoxLayout(self)
         self.lay.setContentsMargins(padding, padding, padding, padding)
@@ -215,9 +212,7 @@ class Card(QFrame):
         super().leaveEvent(e)
 
     def _run(self, target):
-        if self._anim:
-            self._anim.stop()
-        self._anim = anim.variant(self._hover, target, 180, self._set, self)
+        self._fader.to(target)
 
     def _set(self, v):
         self._hover = float(v)

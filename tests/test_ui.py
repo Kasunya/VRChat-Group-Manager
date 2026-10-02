@@ -91,6 +91,30 @@ def test_theme_switch_live(env):
     theme().set_preset("Dunkel (VRCX)")
 
 
+def test_hover_repeated_after_animation_finished(env):
+    """Regression: erneutes Hovern nach beendeter Animation stürzte ab (gelöschte QVariantAnimation)."""
+    _, ctx, win = env
+    from vrcgm.ui.sidebar import NavButton
+    from vrcgm.ui.widgets import Button, Card
+    ctx.settings.set("animations", True)
+    from vrcgm.ui import anim
+    anim._REDUCE = False
+    widgets = [Button("x"), Card(hoverable=True), NavButton("k", "Test", "users")]
+    for _ in range(3):
+        for w in widgets:
+            w._fader.to(1.0)
+        pump(300)  # Animation läuft vollständig ab
+        for w in widgets:
+            w._fader.to(0.0)
+        pump(300)
+    assert all(w._hover == 0.0 for w in widgets)
+    table = win.shell.pages["members"].table
+    for row in (0, 1, 0, -1, 2):
+        table._hover_to(row)
+        pump(250)
+    assert table.hover_value(2) == 1.0 and table.hover_value(0) == 0.0
+
+
 def test_session_expiry_returns_to_login(env):
     _, ctx, win = env
     ctx._expired.emit()

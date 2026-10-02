@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, QRect, QSortFilterProxyModel, Qt, QVariantAnimation
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, QRect, QSortFilterProxyModel, Qt
 from PySide6.QtGui import QImage, QPainter, QPixmap
 from PySide6.QtWidgets import QAbstractItemView, QHeaderView, QStyle, QStyledItemDelegate, QTableView
 
@@ -266,42 +266,43 @@ class Table(QTableView):
                 self.setColumnWidth(i, c.width)
         if not any(c.stretch for c in model.cols):
             hh.setStretchLastSection(True)
+        # Zwei wiederverwendbare Übergänge: Zeile unter der Maus (ein) und zuletzt verlassene Zeile (aus)
         self._hover_row = -1
-        self._hover: dict[int, float] = {}
-        self._anims: dict[int, QVariantAnimation] = {}
+        self._out_row = -1
+        repaint = lambda _v: self.viewport().update()  # noqa: E731
+        self._in = anim.Fader(self, repaint, 160)
+        self._out = anim.Fader(self, repaint, 160)
         self.sortByColumn(-1, Qt.AscendingOrder)
 
     # ---------------------------------------------------------------- Hover
     def hover_value(self, row: int) -> float:
-        return self._hover.get(row, 0.0)
-
-    def _animate(self, row: int, target: float) -> None:
         if row < 0:
-            return
-        old = self._anims.pop(row, None)
-        if old:
-            old.stop()
+            return 0.0
+        if row == self._hover_row:
+            return self._in.value
+        if row == self._out_row:
+            return self._out.value
+        return 0.0
 
-        def setv(v, r=row):
-            self._hover[r] = float(v)
-            if self._hover[r] <= 0:
-                self._hover.pop(r, None)
-            self.viewport().update()
-        a = anim.variant(self._hover.get(row, 0.0), target, 160, setv, self)
-        if a:
-            self._anims[row] = a
+    def _hover_to(self, row: int) -> None:
+        if row == self._hover_row:
+            return
+        if self._hover_row >= 0:  # bisherige Zeile ausblenden
+            self._out_row = self._hover_row
+            self._out.value = self._in.value
+            self._out.to(0.0)
+        self._hover_row = row
+        self._in.value = 0.0
+        if row >= 0:
+            self._in.to(1.0)
+        self.viewport().update()
 
     def mouseMoveEvent(self, e):  # noqa: N802
-        row = self.rowAt(int(e.position().y()))
-        if row != self._hover_row:
-            self._animate(self._hover_row, 0.0)
-            self._hover_row = row
-            self._animate(row, 1.0)
+        self._hover_to(self.rowAt(int(e.position().y())))
         super().mouseMoveEvent(e)
 
     def leaveEvent(self, e):  # noqa: N802
-        self._animate(self._hover_row, 0.0)
-        self._hover_row = -1
+        self._hover_to(-1)
         super().leaveEvent(e)
 
     # ---------------------------------------------------------------- Auswahl
