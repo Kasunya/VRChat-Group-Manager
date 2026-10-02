@@ -1,0 +1,25 @@
+[project]
+name = "vrcgm"
+version = "1.0.0"
+description = "VRChat Group Manager - Gruppenverwaltung und Instanz-Moderation"
+requires-python = ">=3.12"
+authors = [{ name = "Kasuna" }]
+dependencies = [
+    "PySide6-Essentials>=6.8",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pyinstaller>=6.10"]
+
+[tool.vrcgm]
+app_name = "VRChat Group Manager"
+publisher = "Kasuna"
+contact = "https://github.com/vrchatapi/specification"
+exe_name = "VRChatGroupManager"
+# Fester AppId fuer Inno Setup: niemals aendern, sonst klappen Update-Installationen nicht.
+app_id = "{6F2D8B1E-7C4A-4E5B-9A3D-2B1C0E9F7A61}"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
