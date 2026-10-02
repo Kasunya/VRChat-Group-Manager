@@ -1,0 +1,258 @@
+"""Hauptfenster: Login → Gruppenauswahl → Arbeitsbereich (Seitenleiste + Seiten)."""
+from __future__ import annotations
+
+import logging
+
+from PySide6.QtCore import QByteArray, QTimer
+from PySide6.QtWidgets import QHBoxLayout, QMainWindow, QWidget
+
+from .. import APP_NAME
+from ..api import SessionExpired, VRChatApi
+from ..core import fields as F
+from ..i18n import tr
+from .anim import FadeStack
+from .context import AppContext
+from .icons import app_icon
+from .modpanel import ModerationPanel
+from .pages.audit import AuditPage
+from .pages.dashboard import DashboardPage
+from .pages.groups import GroupSelectPage
+from .pages.groupsettings import GroupSettingsPage
+from .pages.instances import InstancesPage
+from .pages.lists import BansPage, InvitesPage, RequestsPage
+from .pages.login import LoginPage
+from .pages.massban import MassBanPage
+from .pages.members import MembersPage
+from .pages.moderation import ModerationPage
+from .pages.posts import PostsPage
+from .pages.profile import ProfilePage
+from .pages.roles import RolesPage
+from .pages.settings import SettingsPage
+from .sidebar import Sidebar
+from .theme import theme
+from .widgets import ImageView, Skeleton, ToastHost, hbox, label, vbox
+
+log = logging.getLogger(__name__)
+
+NAV = [("dashboard", "nav.dashboard", "layout-dashboard"), ("members", "nav.members", "users"),
+       ("instances", "nav.instances", "globe"), ("moderation", "nav.moderation", "gavel"),
+       ("bans", "nav.bans", "ban"), ("requests", "nav.requests", "inbox"), ("invites", "nav.invites", "mail"),
+       ("roles", "nav.roles", "shield"), ("posts", "nav.posts", "megaphone"), ("audit", "nav.audit", "scroll-text"),
+       ("massban", "nav.massban", "user-x"), ("groupsettings", "nav.groupsettings", "sliders-horizontal")]
+BOTTOM = [("settings", "nav.settings", "settings"), ("_switch", "nav.switch_group", "arrow-left-right"),
+          ("_logout", "nav.logout", "log-out")]
+
+
+class Shell(QWidget):
+    """Arbeitsbereich mit Seitenleiste und Inhaltsseiten."""
+
+    def __init__(self, ctx: AppContext, on_switch, on_logout):
+        super().__init__()
+        self.ctx, self.on_switch, self.on_logout = ctx, on_switch, on_logout
+        self.sidebar = Sidebar([(k, tr(t), i) for k, t, i in NAV], [(k, tr(t), i) for k, t, i in BOTTOM],
+                               collapsed=bool(ctx.settings.get("sidebar_collapsed")))
+        self.sidebar.selected.connect(self.select)
+        self.sidebar.collapsed_changed.connect(lambda c: ctx.settings.set("sidebar_collapsed", c))
+        self.stack = FadeStack()
+        self.stack.setObjectName("Content")
+        self.pages = {}
+        for cls in (DashboardPage, MembersPage, InstancesPage, ModerationPage, BansPage, RequestsPage, InvitesPage,
+                    RolesPage, PostsPage, AuditPage, MassBanPage, GroupSettingsPage, SettingsPage, ProfilePage):
+            page = cls(ctx)
+            self.pages[page.key] = page
+            self.stack.addWidget(page)
+        # Kopfzeile rechts oben: eingeloggter Account
+        self.me_avatar = ImageView(28, placeholder="?")
+        self.me_name = label("")
+        self.vr_dot = label("")
+        top = hbox("stretch", self.vr_dot, 12, self.me_avatar, self.me_name, spacing=8, margins=(24, 12, 24, 0))
+        right = vbox(spacing=0)
+        right.addLayout(top)
+        right.addWidget(self.stack, 1)
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        lay.addWidget(self.sidebar)
+        lay.addLayout(right, 1)
+        self.current = ""
+        self.history: list[tuple[str, object]] = []
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self._tick)
+        self.timer.start(1000)
+        self._session_tick = 0
+        ctx.navigate.connect(self.navigate)
+        ctx.open_profile.connect(lambda uid: self.navigate("profile", uid))
+        ctx.open_moderation.connect(self.open_moderation)
+        self._panels: list = []
+
+    def enter(self) -> None:
+        g = self.ctx.group
+        self.sidebar.set_group(F.group_name(g), g.get("iconUrl", ""))
+        me = self.ctx.me
+        self.me_name.setText(F.user_name(me))
+        self.me_avatar.set_placeholder(F.user_name(me))
+        self.me_avatar.set_url(F.user_icon(me))
+        self.history.clear()
+        self.current = ""
+        self.navigate("dashboard")
+        # Mitglieder im Hintergrund laden (Rollen in Instanz-/Profilansichten, Rechteprüfung)
+        QTimer.singleShot(800, lambda: self.ctx.load_members(owner=self))
+
+    def select(self, key: str) -> None:
+        if key == "_switch":
+            self.on_switch()
+        elif key == "_logout":
+            self.on_logout()
+        else:
+            self.navigate(key)
+
+    def navigate(self, key: str, arg=None) -> None:
+        if key == "_back":
+            if self.history:
+                prev, prev_arg = self.history.pop()
+                self._show(prev, prev_arg if prev == "profile" else None, push=False)
+            else:
+                self._show("dashboard", None, push=False)
+            return
+        self._show(key, arg, push=True)
+
+    def _show(self, key: str, arg, push: bool) -> None:
+        page = self.pages.get(key)
+        if not page:
+            return
+        old = self.pages.get(self.current)
+        if old is page and arg is None:
+            return
+        if push and self.current and self.current != key:
+            self.history.append((self.current, getattr(old, "uid", None)))
+            self.history = self.history[-20:]
+        if old is not None and old is not page:
+            old.on_hide()
+        self.current = key
+        self.stack.setCurrentWidget(page)
+        if key in self.sidebar.buttons:
+            self.sidebar.set_active(key)
+        page.on_show(arg)
+
+    def open_moderation(self, uid: str, name: str) -> None:
+        if not uid:
+            return
+        page = self.pages.get(self.current)
+        source = page.title_label.text() if page and page.title_label.text() else self.current
+        panel = ModerationPanel(self.ctx, uid, name or self.ctx.name_of(uid), source, self.window())
+        self._panels = [p for p in self._panels if p.isVisible()] + [panel]
+        panel.show()
+
+    def _tick(self) -> None:
+        page = self.pages.get(self.current)
+        if page is not None and page.due():
+            page.refresh(silent=True)
+        running = self.ctx.watcher.vrchat_running
+        state = (running, theme().hex("success" if running else "text_muted"))
+        if state != getattr(self, "_vr_state", None):
+            self._vr_state = state
+            self.vr_dot.setText("●  " + (tr("shell.vrchat_on") if running else tr("shell.vrchat_off")))
+            self.vr_dot.setStyleSheet(f"color: {state[1]};")
+        self._session_tick += 1
+        if self._session_tick % 300 == 0:  # alle 5 Minuten: Cookies (falls erneuert) verschlüsselt sichern
+            self.ctx.refresh_saved_session()
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, ctx: AppContext):
+        super().__init__()
+        self.ctx = ctx
+        ctx.window = self
+        self.setWindowTitle(APP_NAME)
+        self.setWindowIcon(app_icon())
+        self.resize(1360, 860)
+        self.setMinimumSize(1100, 700)
+        geo = ctx.settings.get("window_geometry")
+        if geo:
+            try:
+                self.restoreGeometry(QByteArray.fromBase64(geo.encode()))
+            except Exception:  # noqa: BLE001
+                pass
+        self.toasts = ToastHost(self)
+        ctx.toast = self.toasts.show
+        self.stack = FadeStack()
+        self.stack.setObjectName("Root")
+        self.setCentralWidget(self.stack)
+        self.splash = QWidget()
+        self.splash.setObjectName("Page")
+        self.splash_text = label(tr("start.loading"), muted=True)
+        sk = Skeleton(lines=2, avatar=True, rows=3)
+        sk.setFixedWidth(420)
+        self.splash.setLayout(vbox("stretch", hbox("stretch", label(APP_NAME, h1=True), "stretch"),
+                                   hbox("stretch", self.splash_text, "stretch"), 16, hbox("stretch", sk, "stretch"),
+                                   "stretch", margins=(32, 32, 32, 32)))
+        self.login = LoginPage(ctx)
+        self.groups = GroupSelectPage(ctx)
+        self.shell = Shell(ctx, self.switch_group, self.logout)
+        for w in (self.splash, self.login, self.groups, self.shell):
+            self.stack.addWidget(w)
+        self.groups.opened.connect(self.enter_group)
+        ctx.session_started.connect(self.after_login)
+        ctx.session_ended.connect(self.show_login)
+        self.stack.setCurrentWidget(self.splash)
+        QTimer.singleShot(50, self.autostart)
+
+    # ---------------------------------------------------------------- Ablauf
+    def autostart(self) -> None:
+        s = self.ctx.settings
+        uid = s.get("last_account")
+        cookies = self.ctx.sessions.load(uid) if uid and s.get("auto_login") else None
+        if not cookies:
+            self.show_login("")
+            return
+        acc = next((a for a in self.ctx.db.accounts() if a["user_id"] == uid), {"user_id": uid})
+        self.splash_text.setText(tr("start.auto_login", name=acc.get("display_name") or ""))
+        client = self.ctx.make_client(cookies)
+        api = VRChatApi(client)
+
+        def done(user):
+            self.ctx.start_session(client, user, True)
+
+        def failed(exc):
+            if isinstance(exc, SessionExpired):
+                self.ctx.sessions.discard(uid)
+                self.show_login(tr("login.expired", name=acc.get("display_name", "")))
+            else:
+                self.show_login(tr("login.check_failed", error=str(exc)))
+            return True
+        self.ctx.run(lambda: api.auth.current_user(notify_expired=False), done, failed, owner=self)
+
+    def show_login(self, message: str = "") -> None:
+        self.login.reset(message, error=bool(message))
+        self.stack.setCurrentWidget(self.login)
+        self.setWindowTitle(APP_NAME)
+
+    def after_login(self) -> None:
+        self.stack.setCurrentWidget(self.groups)
+        self.groups.load(auto_open=True)
+
+    def enter_group(self) -> None:
+        self.setWindowTitle(f"{APP_NAME} – {F.group_name(self.ctx.group)}")
+        self.stack.setCurrentWidget(self.shell)
+        self.shell.enter()
+
+    def switch_group(self) -> None:
+        self.stack.setCurrentWidget(self.groups)
+        self.groups.load(auto_open=False)
+
+    def logout(self) -> None:
+        self.ctx.logout(forget=False)
+
+    # ---------------------------------------------------------------- Fenster
+    def resizeEvent(self, e):  # noqa: N802
+        super().resizeEvent(e)
+        self.toasts.relayout()
+
+    def closeEvent(self, e):  # noqa: N802
+        try:
+            self.ctx.settings.set("window_geometry", bytes(self.saveGeometry().toBase64()).decode())
+            self.ctx.refresh_saved_session()
+        except Exception:  # noqa: BLE001
+            log.exception("Fehler beim Beenden")
+        self.ctx.watcher.stop()
+        super().closeEvent(e)
