@@ -39,7 +39,7 @@ def migrate_legacy(db: Database, folder: Path) -> dict:
                     first_account = first_account or user["id"]
             acc_file.unlink()  # Klartext-Cookies nicht liegen lassen
         except (OSError, ValueError):
-            log.exception("Migration accounts.json fehlgeschlagen")
+            log.exception("Migration of accounts.json failed")
 
     grp_file = folder / "groups.json"
     if grp_file.exists():
@@ -50,7 +50,7 @@ def migrate_legacy(db: Database, folder: Path) -> dict:
                     result["groups"] += 1
             grp_file.replace(grp_file.with_suffix(".json.migriert"))
         except (OSError, ValueError):
-            log.exception("Migration groups.json fehlgeschlagen")
+            log.exception("Migration of groups.json failed")
 
     mod_file = folder / "moderation.json"
     if mod_file.exists():
@@ -67,7 +67,7 @@ def migrate_legacy(db: Database, folder: Path) -> dict:
                 result["cases"] += 1
             mod_file.replace(mod_file.with_suffix(".json.migriert"))
         except (OSError, ValueError):
-            log.exception("Migration moderation.json fehlgeschlagen")
+            log.exception("Migration of moderation.json failed")
 
     for stale in ("session.json",):
         try:
@@ -76,5 +76,5 @@ def migrate_legacy(db: Database, folder: Path) -> dict:
             pass
     db.execute("INSERT OR REPLACE INTO meta(key, value) VALUES('legacy_migrated', ?)", (json.dumps(result),))
     if any(result.values()):
-        log.info("Altbestand übernommen: %s", result)
+        log.info("Legacy data migrated: %s", result)
     return result

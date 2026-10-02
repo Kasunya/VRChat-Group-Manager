@@ -278,7 +278,7 @@ class MainWindow(QMainWindow):
             self.ctx.settings.set("window_geometry", bytes(self.saveGeometry().toBase64()).decode())
             self.ctx.refresh_saved_session()
         except Exception:  # noqa: BLE001
-            log.exception("Fehler beim Beenden")
+            log.exception("Error while closing")
         self.ctx.watcher.stop()
         super().closeEvent(e)
         QApplication.quit()  # offene Moderationspanels schließen mit (auch beim Beenden durch den Installer)

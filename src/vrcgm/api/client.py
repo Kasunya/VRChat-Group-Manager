@@ -135,7 +135,7 @@ class VRCClient:
                 if idempotent and attempt < self.max_retries:
                     self._sleep(min(2 ** (attempt + 1), 30))
                     continue
-                log.warning("Netzwerkfehler bei %s %s: %s", method, path, type(exc).__name__)
+                log.warning("Network error on %s %s: %s", method, path, type(exc).__name__)
                 raise NetworkError(0, tr("api.err.network")) from None
             self._store_cookies(resp)
             status = resp.status_code
@@ -158,7 +158,7 @@ class VRCClient:
                 wait = _retry_after(resp)
                 if wait is None:
                     wait = 2 ** (attempt + 1)
-                log.info("%s %s -> %s, warte %.1fs (Versuch %d)", method, path, status, wait, attempt + 1)
+                log.info("%s %s -> %s, waiting %.1fs (attempt %d)", method, path, status, wait, attempt + 1)
                 self._sleep(min(wait, 60))
                 continue
             err = error_for(status, _server_message(resp))

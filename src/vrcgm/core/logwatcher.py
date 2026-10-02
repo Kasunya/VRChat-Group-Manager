@@ -191,5 +191,5 @@ class LogWatcher:
             except OSError as exc:
                 self.error = tr("logwatcher.read_error", error=exc)
             except Exception:  # noqa: BLE001 - Watcher darf nie sterben
-                log.exception("LogWatcher-Fehler")
+                log.exception("LogWatcher error")
             self._stop.wait(self.interval)

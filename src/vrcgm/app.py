@@ -57,9 +57,9 @@ def main(argv: list[str] | None = None) -> int:
     setup_logging(paths.logs_dir())
     from . import crash
     reporter = crash.init(paths.logs_dir())  # Absturzerfassung so früh wie möglich
-    log.info("%s %s startet (Python %s)", APP_NAME, __version__, sys.version.split()[0])
+    log.info("%s %s starting (Python %s)", APP_NAME, __version__, sys.version.split()[0])
     if reporter.previous_crash:
-        log.warning("Letzte Sitzung wurde unerwartet beendet: %s", reporter.previous_crash.name)
+        log.warning("Previous session ended unexpectedly: %s", reporter.previous_crash.name)
 
     from PySide6.QtCore import Qt, QTimer
     from PySide6.QtGui import QGuiApplication
@@ -93,17 +93,17 @@ def main(argv: list[str] | None = None) -> int:
     try:
         migrate_legacy(db, paths.data_dir())
     except Exception:  # noqa: BLE001
-        log.exception("Migration fehlgeschlagen")
+        log.exception("Migration failed")
     try:
         auto_backup(db, paths.backups_dir())
     except Exception:  # noqa: BLE001
-        log.exception("Automatische Sicherung fehlgeschlagen")
+        log.exception("Automatic backup failed")
     settings = Settings(db)
 
     from . import i18n
     lang = settings.get("language") or i18n.detect_system_language()
     i18n.set_language(lang)
-    log.info("Sprache: %s", i18n.current())
+    log.info("Language: %s", i18n.current())
     from .ui import anim
     anim.bind_settings(settings)
     from .ui.theme import ThemeManager, set_theme_manager
@@ -137,7 +137,7 @@ def main(argv: list[str] | None = None) -> int:
             from .ui.widgets import ErrorDialog
             ErrorDialog(window, tr("error.unexpected"), text).exec()
         except Exception:  # noqa: BLE001
-            log.exception("Fehlerdialog konnte nicht angezeigt werden")
+            log.exception("Error dialog could not be shown")
         finally:
             dialog_state["open"] = False
             dialog_state["last"] = time.monotonic()
@@ -153,7 +153,7 @@ def main(argv: list[str] | None = None) -> int:
         QTimer.singleShot(800, lambda: window.show_crash_notice(reporter.previous_crash))
     if args.smoke_test:
         def finish():
-            log.info("Smoke-Test erfolgreich")
+            log.info("Smoke test passed")
             print("SMOKE-TEST OK", flush=True)
             window.close()
             app.quit()
@@ -163,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
     from .ui.worker import wait_all
     wait_all(2000)
     db.close()
-    log.info("Beendet (Code %s)", code)
+    log.info("Exited (code %s)", code)
     reporter.clean_exit()
     if getattr(window, "restart_requested", False):
         _restart(args.data_dir)
@@ -179,5 +179,5 @@ def _restart(data_dir: str = "") -> None:
         cmd = [sys.executable, "-m", "vrcgm", "--restarted"]
     if data_dir:
         cmd += ["--data-dir", data_dir]
-    log.info("Neustart: %s", " ".join(cmd[1:]))
+    log.info("Restart: %s", " ".join(cmd[1:]))
     subprocess.Popen(cmd, close_fds=True)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.4 – 2026-10-02
+
+### Geändert
+- Absturzberichte und App-Log sind jetzt auf Englisch.
+- Installer und Uninstaller sind auf Englisch (inkl. der Frage zum Löschen persönlicher Daten).
+
 ## 1.0.3 – 2026-10-02
 
 ### Neu

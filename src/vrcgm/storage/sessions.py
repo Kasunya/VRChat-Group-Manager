@@ -22,7 +22,7 @@ class SessionStore:
         try:
             blob = dpapi.protect(json.dumps(cookies).encode("utf-8"))
         except OSError:
-            log.error("Session konnte nicht verschlüsselt werden")
+            log.error("Session could not be encrypted")
             return False
         self.db.upsert_account(uid, user.get("displayName", ""), user.get("username", ""),
                                user.get("userIcon") or user.get("profilePicOverrideThumbnail")
@@ -37,7 +37,7 @@ class SessionStore:
         try:
             return json.loads(dpapi.unprotect(blob).decode("utf-8"))
         except (OSError, ValueError):
-            log.warning("Gespeicherte Session konnte nicht entschlüsselt werden – wird verworfen")
+            log.warning("Saved session could not be decrypted - discarded")
             self.db.delete_session(user_id)
             return None
 

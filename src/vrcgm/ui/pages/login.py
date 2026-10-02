@@ -56,7 +56,7 @@ class TwoFADialog(Dialog):
         code = self.code.text().strip().replace(" ", "").replace("-", "")
         if not code or not self.ok.isEnabled():  # kein Doppel-Absenden (ein Code gilt nur einmal)
             return
-        log.info("2FA-Code wird geprüft (%s)", self.kind)
+        log.info("Checking 2FA code (%s)", self.kind)
         self.ok.setEnabled(False)
         self.msg.setText("")
 
@@ -70,7 +70,7 @@ class TwoFADialog(Dialog):
             self.accept()
 
         def fail(exc):
-            log.info("2FA fehlgeschlagen: %s", exc)
+            log.info("2FA failed: %s", exc)
             self.ok.setEnabled(True)
             self.msg.setText(tr("2fa.invalid") if isinstance(exc, (SessionExpired, InvalidCredentials))
                              else str(exc))
@@ -222,13 +222,13 @@ class LoginPage(QWidget):
         def done(res):
             self.pw.clear()
             if res.needs_2fa:
-                log.info("Login: 2FA erforderlich (%s)", ", ".join(res.two_factor))
+                log.info("Login: 2FA required (%s)", ", ".join(res.two_factor))
                 self.set_busy(False, "")
                 dlg = TwoFADialog(self.window(), self.ctx, api, res.two_factor)
                 if dlg.exec() == QDialog.Accepted:
                     self.finish(client, dlg.user, save)
                 else:
-                    log.info("Login: 2FA-Dialog abgebrochen")
+                    log.info("Login: 2FA dialog cancelled")
                     self.fail(tr("login.2fa_cancelled"))
             else:
                 self.finish(client, res.user, save)
@@ -239,7 +239,7 @@ class LoginPage(QWidget):
         self.ctx.run(lambda: api.auth.login(u, p), done, failed, owner=self)
 
     def finish(self, client, user: dict, save: bool) -> None:
-        log.info("Login erfolgreich (Session speichern: %s)", save)
+        log.info("Login successful (save session: %s)", save)
         saved = self.ctx.start_session(client, user, save)
         if save and not saved:
             self.ctx.toast(tr("login.save_failed"), "warning")

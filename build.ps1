@@ -158,7 +158,7 @@ $smokeDir = Join-Path ([IO.Path]::GetTempPath()) ('vrcgm-smoke-' + [Guid]::NewGu
 $proc = Start-Process -FilePath $AppExe -ArgumentList @('--smoke-test', '--data-dir', "`"$smokeDir`"") -PassThru
 if (-not $proc.WaitForExit(90000)) { $proc.Kill(); Fail 'Smoke-Test: App hat sich nicht beendet.' }
 $smokeLog = Join-Path $smokeDir 'local\logs\vrcgm.log'
-if ($proc.ExitCode -ne 0 -or -not (Test-Path $smokeLog) -or -not (Select-String -LiteralPath $smokeLog -Pattern 'Smoke-Test erfolgreich' -Quiet)) {
+if ($proc.ExitCode -ne 0 -or -not (Test-Path $smokeLog) -or -not (Select-String -LiteralPath $smokeLog -Pattern 'Smoke test passed' -Quiet)) {
     if (Test-Path $smokeLog) { Get-Content $smokeLog -Tail 30 }
     Fail "Smoke-Test der gebauten App fehlgeschlagen (Exit-Code $($proc.ExitCode))."
 }

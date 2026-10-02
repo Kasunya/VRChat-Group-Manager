@@ -48,7 +48,7 @@ CloseApplicationsFilter=*.exe,*.dll,*.pyd
 RestartApplications=no
 
 [Languages]
-Name: "german"; MessagesFile: "compiler:Languages\German.isl"
+Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -119,12 +119,12 @@ begin
       exit;  { stille Deinstallation: persoenliche Daten immer behalten }
     if not (DirExists(DataDir) or DirExists(LocalDir)) then
       exit;
-    if MsgBox('Sollen auch deine persönlichen Daten gelöscht werden?' + #13#10 + #13#10 +
-              '• gespeicherte Logins' + #13#10 +
-              '• Moderationshistorie und lokale Ban-Gründe' + #13#10 +
-              '• Einstellungen und eigene Themes' + #13#10 +
-              '• Cache, Logs und automatische Sicherungen' + #13#10 + #13#10 +
-              'Tipp: Mit "Nein" bleiben die Daten für eine spätere Neuinstallation erhalten.',
+    if MsgBox('Do you also want to delete your personal data?' + #13#10 + #13#10 +
+              '• saved logins' + #13#10 +
+              '• moderation history and local ban reasons' + #13#10 +
+              '• settings and custom themes' + #13#10 +
+              '• cache, logs, crash reports and automatic backups' + #13#10 + #13#10 +
+              'Tip: choose "No" to keep the data for a later reinstallation.',
               mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
     begin
       DelTree(DataDir, True, True, True);

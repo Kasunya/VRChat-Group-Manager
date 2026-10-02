@@ -115,11 +115,11 @@ class AppContext(QObject):
         if isinstance(exc, SessionExpired):
             return  # wird über _on_expired behandelt
         if isinstance(exc, ApiError):
-            log.info("API-Fehler: %s", exc)
+            log.info("API error: %s", exc)
             if not silent:
                 self.toast(str(exc), "error")
             return
-        log.error("Unerwarteter Fehler: %s", "".join(traceback.format_exception(exc)))
+        log.error("Unexpected error: %s", "".join(traceback.format_exception(exc)))
         if silent:
             return
         if self.window is not None:

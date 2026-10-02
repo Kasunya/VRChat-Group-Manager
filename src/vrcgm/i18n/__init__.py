@@ -50,7 +50,7 @@ def tr(key: str, **kw) -> str:
     if text is None:
         if key not in _missing:
             _missing.add(key)
-            logging.getLogger(__name__).warning("Fehlender Text: %s", key)
+            logging.getLogger(__name__).warning("Missing text: %s", key)
         text = key
     if kw:
         try:

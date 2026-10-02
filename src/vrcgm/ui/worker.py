@@ -32,7 +32,7 @@ class _Dispatcher(QObject):
         try:
             fn()
         except RuntimeError as exc:  # Widget wurde inzwischen gelöscht
-            log.debug("Callback verworfen: %s", exc)
+            log.debug("Callback dropped: %s", exc)
 
 
 _dispatcher: _Dispatcher | None = None

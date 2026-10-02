@@ -25,7 +25,7 @@ from . import APP_NAME, __version__
 from .logsetup import redact
 
 log = logging.getLogger("vrcgm.crash")
-SESSION_HEADER = "=== Sitzung"
+SESSION_HEADER = "=== Session"
 
 
 class CrashReporter:
@@ -78,7 +78,7 @@ class CrashReporter:
             where = f" ({context.file}:{context.line})" if context and context.file else ""
             qt_log.log(level, "%s%s", message, where)
             if mode == QtMsgType.QtFatalMsg:
-                self.write_report("Qt-Fehler (fatal)", message)
+                self.write_report("Fatal Qt error", message)
         qInstallMessageHandler(handler)
 
     # ---------------------------------------------------------------- Berichte
@@ -90,24 +90,24 @@ class CrashReporter:
         return (f"App:      {APP_NAME} {__version__}\n"
                 f"System:   {platform.platform()}\n"
                 f"Python:   {sys.version.split()[0]}  PySide6: {pyside}\n"
-                f"Gebaut:   {'ja' if getattr(sys, 'frozen', False) else 'nein (Quellcode)'}\n")
+                f"Build:    {'installed app' if getattr(sys, 'frozen', False) else 'source code'}\n")
 
     def _log_tail(self, lines: int = 150) -> str:
         path = self.logs_dir / "vrcgm.log"
         try:
             return "".join(path.read_text(encoding="utf-8", errors="replace").splitlines(True)[-lines:])
         except OSError:
-            return "(kein App-Log)"
+            return "(no app log)"
 
     def write_report(self, title: str, details: str) -> Path | None:
         try:
             path = self.dir / f"crash-{datetime.now():%Y%m%d-%H%M%S-%f}.txt"
-            text = (f"{APP_NAME} – Absturzbericht\n{'=' * 60}\n{title}\n"
-                    f"Zeit:     {datetime.now():%Y-%m-%d %H:%M:%S}\n{self._system_info()}\n"
-                    f"--- Details ---\n{details}\n\n--- Letzte Zeilen des App-Logs ---\n{self._log_tail()}")
+            text = (f"{APP_NAME} – crash report\n{'=' * 60}\n{title}\n"
+                    f"Time:     {datetime.now():%Y-%m-%d %H:%M:%S}\n{self._system_info()}\n"
+                    f"--- Details ---\n{details}\n\n--- Last lines of the app log ---\n{self._log_tail()}")
             path.write_text(redact(text), encoding="utf-8")
             self._cleanup()
-            log.error("Absturzbericht gespeichert: %s", path.name)
+            log.error("Crash report saved: %s", path.name)
             if self.on_report:
                 try:
                     self.on_report(path)
@@ -122,7 +122,7 @@ class CrashReporter:
             info = json.loads(self.marker.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             info = {}
-        native = "(keine nativen Stack-Informationen)"
+        native = "(no native stack information – the process was ended without a fault, e.g. killed)"
         try:
             text = self.native_log.read_text(encoding="utf-8", errors="replace")
             last = text.rsplit(SESSION_HEADER, 1)[-1]
@@ -132,8 +132,8 @@ class CrashReporter:
         except OSError:
             pass
         return self.write_report(
-            f"Die App wurde unerwartet beendet (gestartet {info.get('started', '?')}, Version {info.get('version', '?')}).",
-            "Nativer Stack zum Zeitpunkt des Absturzes:\n" + native)
+            f"The app was closed unexpectedly (started {info.get('started', '?')}, version {info.get('version', '?')}).",
+            "Native stack at the time of the crash:\n" + native)
 
     def _rotate_native_log(self) -> None:
         try:
@@ -155,19 +155,19 @@ class CrashReporter:
     # ---------------------------------------------------------------- Hooks
     def _excepthook(self, exc_type, exc, tb) -> None:
         text = "".join(traceback.format_exception(exc_type, exc, tb))
-        log.error("Unbehandelter Fehler:\n%s", text)
-        self.write_report(f"Unbehandelter Fehler: {exc_type.__name__}", text)
+        log.error("Unhandled error:\n%s", text)
+        self.write_report(f"Unhandled error: {exc_type.__name__}", text)
 
     def _thread_excepthook(self, args) -> None:
         text = "".join(traceback.format_exception(args.exc_type, args.exc_value, args.exc_traceback))
         name = args.thread.name if args.thread else "?"
-        log.error("Unbehandelter Fehler im Thread %s:\n%s", name, text)
-        self.write_report(f"Unbehandelter Fehler im Thread {name}", text)
+        log.error("Unhandled error in thread %s:\n%s", name, text)
+        self.write_report(f"Unhandled error in thread {name}", text)
 
     def _unraisable(self, unraisable) -> None:
         text = "".join(traceback.format_exception(unraisable.exc_type, unraisable.exc_value,
                                                   unraisable.exc_traceback))
-        log.warning("Nicht auslösbarer Fehler (%s):\n%s", unraisable.err_msg, text)
+        log.warning("Unraisable error (%s):\n%s", unraisable.err_msg, text)
 
 
 _reporter: CrashReporter | None = None

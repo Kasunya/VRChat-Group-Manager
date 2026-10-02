@@ -44,7 +44,7 @@ class _Job(QRunnable):
                 if not img.isNull() and max(img.width(), img.height()) > MAX_EDGE:
                     img = img.scaled(MAX_EDGE, MAX_EDGE, Qt.KeepAspectRatio, Qt.SmoothTransformation)
         except Exception as exc:  # noqa: BLE001 - Bilder sind optional
-            log.debug("Bild nicht geladen: %s", type(exc).__name__)
+            log.debug("Image not loaded: %s", type(exc).__name__)
         self.loader._signals.done.emit(self.url, img)
 
 
