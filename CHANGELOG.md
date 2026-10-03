@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.6 – 2026-10-03
+
+### Neu
+- Massen-Ban: Eingabe auch kommagetrennt (Nutzer1, Nutzer2, Nutzer3), mischbar mit einer Zeile pro User.
+
 ## 1.0.5 – 2026-10-02
 
 ### Neu
