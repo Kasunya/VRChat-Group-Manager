@@ -2,14 +2,15 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import QComboBox, QMenu
+from PySide6.QtWidgets import QComboBox, QMenu, QStackedWidget
 
 from ...core import fields as F
 from ...core.actions import ACTIONS
 from ...i18n import tr
+from ..cardgrid import CardGrid
 from ..icons import icon
 from ..tables import Col, RecordModel, Table
-from ..widgets import Button, SearchField, confirm, copy_text, gate, hbox, label
+from ..widgets import Button, IconButton, SearchField, confirm, copy_text, gate, hbox, label
 from .base import Page, StateView
 
 
@@ -54,8 +55,13 @@ class MembersPage(Page):
         self.btn_kick.clicked.connect(lambda: self.bulk("group_kick"))
         self.btn_ban.clicked.connect(lambda: self.bulk("group_ban"))
         self.add_refresh_button()
-        self.root.addLayout(hbox(self.search, self.role_filter, "stretch", self.btn_profile, self.btn_mod,
-                                 self.btn_kick, self.btn_ban))
+        # Ansicht: Liste oder Karten (wie VRCX)
+        self.btn_list = IconButton("list", tr("members.view_list"))
+        self.btn_cards = IconButton("layout-grid", tr("members.view_cards"))
+        self.btn_list.clicked.connect(lambda: self.set_view("list"))
+        self.btn_cards.clicked.connect(lambda: self.set_view("cards"))
+        self.root.addLayout(hbox(self.search, self.role_filter, self.btn_list, self.btn_cards, "stretch",
+                                 self.btn_profile, self.btn_mod, self.btn_kick, self.btn_ban))
 
         self.model = RecordModel([
             Col(tr("col.name"), F.member_name, 260, avatar=F.member_icon, sort=lambda m: F.member_name(m).lower()),
@@ -67,15 +73,33 @@ class MembersPage(Page):
         self.table = Table(self.model, lambda m: f"{F.member_name(m)} {F.member_user_id(m)}", multi=True)
         self.table.doubleClicked.connect(lambda _: self.open_profile())
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
-        self.table.customContextMenuRequested.connect(self.context_menu)
+        self.table.customContextMenuRequested.connect(lambda pos: self.context_menu(pos, self.table))
         self.table.selectionModel().selectionChanged.connect(self.update_buttons)
-        self.state = StateView(self.table, empty_icon="users")
+        self.grid = CardGrid(self.table)
+        self.grid.doubleClicked.connect(lambda _: self.open_profile())
+        self.grid.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.grid.customContextMenuRequested.connect(lambda pos: self.context_menu(pos, self.grid))
+        self.views = QStackedWidget()
+        self.views.addWidget(self.table)
+        self.views.addWidget(self.grid)
+        self.state = StateView(self.views, empty_icon="users")
         self.root.addWidget(self.state, 1)
         self.status = label("", muted=True)
         self.root.addWidget(self.status)
         ctx.members_changed.connect(self._members_changed)
         ctx.roles_changed.connect(self._roles_changed)
+        self.set_view(ctx.settings.get("members_view"), save=False)
         self.update_buttons()
+
+    def set_view(self, mode: str, save: bool = True) -> None:
+        cards = mode == "cards"
+        self.views.setCurrentWidget(self.grid if cards else self.table)
+        self.btn_cards.variant = "primary" if cards else "ghost"
+        self.btn_list.variant = "ghost" if cards else "primary"
+        self.btn_cards.update()
+        self.btn_list.update()
+        if save:
+            self.ctx.settings.set("members_view", "cards" if cards else "list")
 
     def on_group_changed(self) -> None:
         self.model.set_rows([])
@@ -174,8 +198,9 @@ class MembersPage(Page):
         run_sequence(self.ctx, action, allowed, tr("source.members"),
                      delay_ms=int(float(self.ctx.settings.get("mass_ban_delay")) * 1000), owner=self)
 
-    def context_menu(self, pos) -> None:
-        m = self.table.row_at(pos)
+    def context_menu(self, pos, view=None) -> None:
+        view = view or self.table
+        m = view.row_at(pos)
         if not m:
             return
         uid, name = F.member_user_id(m), F.member_name(m)
@@ -206,7 +231,7 @@ class MembersPage(Page):
         menu.setToolTipsVisible(True)
         menu.addSeparator()
         menu.addAction(icon("copy"), tr("common.copy_id"), lambda: copy_text(uid))
-        menu.exec(self.table.viewport().mapToGlobal(pos))
+        menu.exec(view.viewport().mapToGlobal(pos))
 
     def _single(self, action: str, uid: str, name: str) -> None:
         a = ACTIONS[action]

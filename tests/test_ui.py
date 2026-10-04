@@ -11,7 +11,7 @@ pytest.importorskip("PySide6")
 import fakeapi  # noqa: E402
 from uiharness import build, login_and_open, pump, wait_for  # noqa: E402
 
-PAGES = ["dashboard", "members", "instances", "moderation", "bans", "requests", "invites", "roles", "posts",
+PAGES = ["overview", "events", "dashboard", "members", "instances", "moderation", "bans", "requests", "invites", "roles", "posts",
          "audit", "massban", "groupsettings", "settings"]
 
 
@@ -232,3 +232,91 @@ def test_expired_session_relogin_with_saved_password(env):
     assert win.stack.currentWidget() is not win.login and ctx.me["id"] == fakeapi.ME
     ctx.sessions.forget(fakeapi.ME)
     assert ctx.sessions.password(fakeapi.ME) is None
+
+
+def test_events_and_overview_load(env):
+    _, ctx, win = env
+    win.shell.navigate("events")
+    page = win.shell.pages["events"]
+    page.refresh(silent=False)
+    assert wait_for(lambda: page.model.rowCount() == 1)
+    assert page.model.rows[0]["title"] == "Spieleabend"
+    win.shell.navigate("overview")
+    ov = win.shell.pages["overview"]
+    ov.refresh(silent=False)
+    assert wait_for(lambda: ov.event_box.count() > 0 and ov.posts_box.count() > 0)
+    assert "NACHT.1234" == ov.code.text()
+
+
+def test_event_dialog_values():
+    from vrcgm.ui.pages.events import EventDialog
+    from PySide6.QtWidgets import QWidget
+    parent = QWidget()
+    d = EventDialog(parent, {"title": "A", "description": "B", "startsAt": "2099-01-01T19:00:00.000Z",
+                                "endsAt": "2099-01-01T21:00:00.000Z", "category": "music", "accessType": "public",
+                                "languages": ["deu", "eng"], "platforms": ["android"]})
+    v = d.values()
+    assert v["startsAt"] == "2099-01-01T19:00:00.000Z" and v["endsAt"] == "2099-01-01T21:00:00.000Z"
+    assert v["category"] == "music" and v["accessType"] == "public" and v["languages"] == ["deu", "eng"]
+    assert v["platforms"] == ["android"] and "sendCreationNotification" not in v
+
+
+def test_groupsettings_languages_links_and_upload(env, tmp_path, monkeypatch):
+    _, ctx, win = env
+    win.shell.navigate("groupsettings")
+    page = win.shell.pages["groupsettings"]
+    page.fill()
+    assert [b.currentData() for b in page.langs] == ["deu", "eng", ""]
+    assert page.links.links() == ["https://example.org"]
+    page.langs[2].setCurrentIndex(page.langs[2].findData("fra"))
+    page.links.add("https://discord.gg/x")
+    from PySide6.QtGui import QImage, QColor
+    img = QImage(300, 200, QImage.Format_RGB32)
+    img.fill(QColor(0, 128, 255))
+    path = tmp_path / "icon.png"
+    img.save(str(path))
+    monkeypatch.setattr("vrcgm.ui.pages.groupsettings.QFileDialog.getOpenFileName", lambda *a, **k: (str(path), ""))
+    page.upload("icon")
+    assert wait_for(lambda: page.pending.get("icon", "").startswith("file_"))
+    ch = page.collect()
+    assert ch["languages"] == ["deu", "eng", "fra"]
+    assert ch["links"] == ["https://example.org", "https://discord.gg/x"]
+    assert ch["iconId"].startswith("file_") and "bannerId" not in ch
+    page.fill()
+
+
+def test_image_png_crops_icon_square(tmp_path):
+    from PySide6.QtGui import QImage
+    from vrcgm.ui.pages.groupsettings import image_png
+    img = QImage(400, 200, QImage.Format_RGB32)
+    img.fill(0)
+    path = tmp_path / "a.png"
+    img.save(str(path))
+    png, out = image_png(str(path), square=True, max_w=128)
+    assert png[1:4] == b"PNG" and out.width() == out.height() == 128
+
+
+def test_members_card_view_shares_selection(env):
+    _, ctx, win = env
+    page = win.shell.pages["members"]
+    win.shell.navigate("members")
+    page.set_view("cards")
+    pump(100)
+    assert page.views.currentWidget() is page.grid and ctx.settings.get("members_view") == "cards"
+    page.grid.setCurrentIndex(page.grid.model().index(0, 0))
+    page.grid.selectionModel().select(page.grid.model().index(0, 0),
+                                      page.grid.selectionModel().SelectionFlag.ClearAndSelect
+                                      | page.grid.selectionModel().SelectionFlag.Rows)
+    assert len(page.table.selected_rows()) == 1
+    page.set_view("list")
+
+
+def test_cache_dir_can_be_moved(env, tmp_path):
+    from vrcgm.ui.images import images
+    from vrcgm.storage import paths
+    old = images().cache_dir
+    (old / "dummy").write_bytes(b"x")
+    target = paths.cache_dir(str(tmp_path))
+    assert images().set_cache_dir(target) >= 1
+    assert (target / "img" / "dummy").exists() and target.parent == tmp_path
+    images().set_cache_dir(old.parent)

@@ -20,7 +20,7 @@ INF = float("inf")
 
 # Bekannte Gruppenrechte (Anzeigenamen im Textkatalog unter ``perm.<name>``)
 KNOWN_PERMISSIONS = (
-    "group-announcement-manage", "group-audit-view", "group-bans-manage", "group-data-manage",
+    "group-announcement-manage", "group-audit-view", "group-bans-manage", "group-calendar-manage", "group-data-manage",
     "group-default-role-manage", "group-galleries-manage", "group-instance-manage", "group-instance-moderate",
     "group-invites-manage", "group-members-manage", "group-members-remove", "group-members-viewall",
     "group-roles-assign", "group-roles-manage",

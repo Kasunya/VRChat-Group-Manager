@@ -34,7 +34,11 @@ def local_dir() -> Path:
     return _env_dir("LOCALAPPDATA", Path.home() / "AppData" / "Local") / APP_DIR_NAME
 
 
-def cache_dir() -> Path:
+def cache_dir(custom: str = "") -> Path:
+    """Standard-Cache oder ein eigener Unterordner im vom Nutzer gewählten Ordner (nie der Ordner selbst,
+    damit "Cache leeren" keine fremden Dateien anfasst)."""
+    if custom:
+        return Path(custom) / f"{APP_DIR_NAME}-Cache"
     return local_dir() / "cache"
 
 

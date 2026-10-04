@@ -21,6 +21,8 @@ DEFAULTS: dict[str, Any] = {
     "mass_ban_delay": 1.5,
     "language": "",               # leer = Systemsprache
     "window_geometry": "",
+    "members_view": "list",       # list | cards
+    "cache_dir": "",              # leer = Standard (%LOCALAPPDATA%), sonst selbst gewählter Ordner
 }
 
 

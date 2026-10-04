@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.1.0 – 2026-10-04 (nur Beta)
+
+### Neu
+- **Übersicht** (neue Startseite einer Gruppe, wie die Gruppenseite auf vrchat.com): Banner, Icon, Name, Online-/
+  Mitgliederzahl, Kurzcode zum Kopieren, neueste Posts, nächstes Event, Sprachen, Links, Beschreibung und Regeln.
+- **Events**: Gruppenkalender mit anstehenden/vergangenen Events; erstellen, bearbeiten, löschen
+  (Titel, Beschreibung, Zeit, Kategorie, Sichtbarkeit, Sprachen, Plattformen, Benachrichtigung). Recht: Kalender verwalten.
+- **Mitglieder als Karten** (wie VRCX): Banner, Profilbild und Name; Umschalter Liste/Karten, Suche, Rollenfilter
+  und Aktionen gelten in beiden Ansichten.
+- **Gruppeneinstellungen**: Sprachen über drei Auswahlfelder statt Texteingabe; Links als Liste mit Entfernen-Knopf
+  und „Link hinzufügen“; **Icon und Banner ändern** – Bild hochladen (Icons werden quadratisch zugeschnitten) oder
+  aus eigenen hochgeladenen Bildern wählen, übernommen mit „Speichern“.
+- **Cache**: eigener Speicherort wählbar (vorhandene Bilder werden mitgenommen), „Standard wiederherstellen“,
+  „Ordner öffnen“; „Cache leeren“ gut sichtbar.
+- Über: GitHub-Link des Entwicklers.
+
 ## 1.0.9 – 2026-10-04 (nur Beta)
 
 ### Neu

@@ -113,6 +113,8 @@ class VRCClient:
         cache_ttl: float = 0,
         headers: dict | None = None,
         notify_expired: bool = True,
+        files: dict | None = None,
+        data: dict | None = None,
     ) -> Any:
         method = method.upper()
         params = {k: v for k, v in (params or {}).items() if v is not None}
@@ -130,7 +132,8 @@ class VRCClient:
             if self.cookies:
                 req_headers["Cookie"] = self._cookie_header()
             try:
-                resp = self._http.request(method, url, params=params, json=json, headers=req_headers)
+                resp = self._http.request(method, url, params=params, json=json, headers=req_headers,
+                                          files=files, data=data)
             except httpx.HTTPError as exc:
                 if idempotent and attempt < self.max_retries:
                     self._sleep(min(2 ** (attempt + 1), 30))

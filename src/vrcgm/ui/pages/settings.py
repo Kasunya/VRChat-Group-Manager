@@ -9,7 +9,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QGridLayout, QLineEdit,
                                QSpinBox, QStackedWidget, QWidget)
 
-from ... import APP_NAME, __version__, crash, i18n
+from ... import APP_NAME, CONTACT, __version__, crash, i18n
 from ...i18n import tr
 from ...storage import paths
 from ...storage.backup import EXTENSION, BackupError, export_backup, import_backup
@@ -261,15 +261,24 @@ class SettingsPage(Page):
         lay.addWidget(db)
 
         cache = SectionCard(tr("set.cache"))
+        cache.body.addWidget(label(tr("set.cache_hint"), muted=True, wrap=True))
         self.cache_info = label("", muted=True)
-        clear = Button(tr("set.clear_cache"), "trash-2")
+        clear = Button(tr("set.clear_cache"), "trash-2", "subtle-danger")
         clear.clicked.connect(self._clear_cache)
-        cache.body.addLayout(hbox(self.cache_info, "stretch", clear))
+        cache.body.addWidget(self.cache_info)
+        self.cache_path = label("", selectable=True, wrap=True)
+        cache.body.addLayout(hbox(label(tr("set.cache_location"), muted=True), self.cache_path, "stretch", spacing=8))
+        change = Button(tr("set.cache_change"), "folder-open")
+        change.clicked.connect(self._change_cache_dir)
+        self.cache_default = Button(tr("set.cache_default"), "refresh-cw")
+        self.cache_default.clicked.connect(lambda: self._set_cache_dir(""))
+        open_cache = Button(tr("set.cache_open"), "folder-open")
+        open_cache.clicked.connect(lambda: open_folder(images().cache_dir.parent))
+        cache.body.addLayout(hbox(clear, change, self.cache_default, open_cache, "stretch"))
         lay.addWidget(cache)
 
         folders = SectionCard(tr("set.folders"))
         folders.body.addWidget(KVGrid([(tr("set.data_dir"), str(paths.data_dir())),
-                                       (tr("set.cache_dir"), str(paths.cache_dir())),
                                        (tr("set.logs_dir"), str(paths.logs_dir()))]))
         d1 = Button(tr("set.open_data"), "folder-open")
         d2 = Button(tr("set.open_logs"), "folder-open")
@@ -301,6 +310,8 @@ class SettingsPage(Page):
         except OSError:
             mb = 0
         self.cache_info.setText(tr("set.cache_size", mb=f"{mb:.1f}"))
+        self.cache_path.setText(str(images().cache_dir.parent))
+        self.cache_default.setVisible(bool(self.ctx.settings.get("cache_dir")))
         rep = crash.reporter()
         reports = rep.reports() if rep else []
         self.crash_info.setText(tr("set.crash_count", n=len(reports)) +
@@ -351,6 +362,22 @@ class SettingsPage(Page):
         self._update_data_info()
         self.ctx.toast(tr("set.cache_cleared", n=n), "success")
 
+    def _change_cache_dir(self) -> None:
+        d = QFileDialog.getExistingDirectory(self, tr("set.cache_change"), str(images().cache_dir.parent.parent))
+        if d:
+            self._set_cache_dir(d)
+
+    def _set_cache_dir(self, folder: str) -> None:
+        target = paths.cache_dir(folder)
+        try:
+            moved = images().set_cache_dir(target)
+        except OSError as exc:
+            self.ctx.toast(tr("set.cache_move_failed", error=str(exc)), "error")
+            return
+        self.ctx.settings.set("cache_dir", folder)
+        self._update_data_info()
+        self.ctx.toast(tr("set.cache_moved", path=str(target), n=moved), "success")
+
     def _forget(self) -> None:
         if not self.ctx.logged_in or not confirm(self, tr("set.forget_session"), tr("set.forget_confirm")):
             return
@@ -362,6 +389,11 @@ class SettingsPage(Page):
         card.body.addWidget(KVGrid([(tr("set.version"), __version__),
                                     (tr("set.python"), sys.version.split()[0]),
                                     (tr("set.db_format"), f"SQLite (vrcgm.db) · Export {EXTENSION}")]))
+        gh = Button(tr("set.about_github"), "external-link")
+        gh.setToolTip(CONTACT)
+        gh.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(CONTACT)))
+        card.body.addLayout(hbox(label(tr("set.about_dev"), muted=True), label(CONTACT, selectable=True),
+                                 "stretch", gh, spacing=8))
         card.body.addWidget(label(tr("set.about_api"), muted=True, wrap=True))
         card.body.addWidget(label(tr("set.about_icons"), muted=True, wrap=True))
         lay.addWidget(card)

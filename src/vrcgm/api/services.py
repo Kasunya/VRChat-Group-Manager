@@ -222,6 +222,45 @@ class GroupService:
         return self.c.get(self._p(gid, "/instances"), cache_ttl=cache_ttl) or []
 
 
+class CalendarService:
+    """Gruppen-Events (Spezifikation: calendar.yaml)."""
+
+    def __init__(self, c: VRCClient):
+        self.c = c
+
+    def events(self, gid: str, after: str | None = None, date: str | None = None, n: int = 100) -> list:
+        """GET /calendar/{groupId} – optional nur Events ab ``after`` bzw. im Monat ``date`` (ISO-Zeit)."""
+        res = self.c.get(f"/calendar/{_q(gid)}", params={"n": n, "offset": 0, "after": after, "date": date}) or {}
+        return (res.get("results") or []) if isinstance(res, dict) else res
+
+    def next(self, gid: str) -> dict:
+        """GET /calendar/{groupId}/next – nächstes geplantes Event (404 = keins)."""
+        return self.c.get(f"/calendar/{_q(gid)}/next", cache_ttl=60) or {}
+
+    def create(self, gid: str, fields: dict) -> dict:
+        return self.c.request("POST", f"/calendar/{_q(gid)}/event", json=fields) or {}
+
+    def update(self, gid: str, event_id: str, fields: dict) -> dict:
+        return self.c.request("PUT", f"/calendar/{_q(gid)}/{_q(event_id)}/event", json=fields) or {}
+
+    def delete(self, gid: str, event_id: str) -> Any:
+        return self.c.request("DELETE", f"/calendar/{_q(gid)}/{_q(event_id)}")
+
+
+class FileService:
+    def __init__(self, c: VRCClient):
+        self.c = c
+
+    def upload_image(self, png: bytes, tag: str) -> dict:
+        """POST /file/image (multipart: file + tag, z. B. "icon" oder "gallery") -> File-Objekt mit ``id``."""
+        return self.c.request("POST", "/file/image", files={"file": ("image.png", png, "image/png")},
+                              data={"tag": tag}) or {}
+
+    def list(self, tag: str, n: int = 60) -> list:
+        """GET /files?tag=… – eigene hochgeladene Bilder."""
+        return self.c.get("/files", params={"tag": tag, "n": n, "offset": 0}, cache_ttl=30) or []
+
+
 class InstanceService:
     def __init__(self, c: VRCClient):
         self.c = c
@@ -262,6 +301,8 @@ class VRChatApi:
         self.users = UserService(client)
         self.groups = GroupService(client)
         self.instances = InstanceService(client)
+        self.calendar = CalendarService(client)
+        self.files = FileService(client)
         self.playermod = PlayerModerationService(client)
 
     def resolve_user(self, text: str) -> dict:

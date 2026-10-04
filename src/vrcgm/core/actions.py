@@ -51,6 +51,8 @@ _ACTIONS = [
     Action("audit_view", API, "group-audit-view"),
     Action("group_edit", API, "group-data-manage"),
     Action("bans_view", API, "group-bans-manage"),
+    Action("group_image_upload", API, "group-data-manage"),
+    Action("event_manage", API, "group-calendar-manage"),
     # ---- PERSÖNLICH (VRChat API, nur eigener Account)
     Action("block", API, destructive=True),
     Action("unblock", API),
@@ -59,7 +61,6 @@ _ACTIONS = [
     # ---- NICHT VERFÜGBAR
     Action("instance_kick", NA),
     Action("group_privacy", NA),
-    Action("group_image_upload", NA),
 ]
 
 ACTIONS: dict[str, Action] = {a.key: a for a in _ACTIONS}

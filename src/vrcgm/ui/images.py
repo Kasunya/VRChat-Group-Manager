@@ -111,6 +111,26 @@ class ImageLoader(QObject):
                 pass
         return n
 
+    def set_cache_dir(self, cache_dir: Path) -> int:
+        """Cache-Ordner wechseln; vorhandene Bilder werden mitgenommen. Gibt die Anzahl verschobener Dateien zurück."""
+        import shutil
+        new = Path(cache_dir) / "img"
+        new.mkdir(parents=True, exist_ok=True)
+        moved = 0
+        if new.resolve() != self.cache_dir.resolve():
+            for f in self.cache_dir.glob("*"):
+                try:
+                    shutil.move(str(f), str(new / f.name))
+                    moved += 1
+                except OSError:
+                    pass
+            try:
+                self.cache_dir.rmdir()  # nur wenn leer
+            except OSError:
+                pass
+        self.cache_dir = new
+        return moved
+
     def disk_usage(self) -> int:
         return sum(f.stat().st_size for f in self.cache_dir.glob("*") if f.is_file())
 

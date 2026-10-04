@@ -14,7 +14,8 @@ ROLES = [
     {"id": "grol_admin", "name": "Admin", "order": 0, "permissions": ["*"], "isManagementRole": True},
     {"id": "grol_mod", "name": "Moderator", "order": 1, "isManagementRole": True,
      "permissions": ["group-members-remove", "group-bans-manage", "group-roles-assign", "group-audit-view",
-                     "group-members-manage", "group-invites-manage", "group-announcement-manage"]},
+                     "group-members-manage", "group-invites-manage", "group-announcement-manage",
+                     "group-calendar-manage", "group-data-manage"]},
     {"id": "grol_vip", "name": "VIP", "order": 2, "permissions": [], "isSelfAssignable": True},
     {"id": "grol_member", "name": "Member", "order": 3, "permissions": [], "defaultRole": True},
 ]
@@ -116,6 +117,16 @@ def handler(req: httpx.Request) -> httpx.Response:
         return j([])
     if p.startswith("/instances/"):
         return j({"capacity": 32, "userCount": 7, "ownerId": GID, "world": {"name": "The Great Pug"}})
+    if p in (f"/calendar/{GID}", f"/calendar/{GID}/next") and m == "GET":
+        ev = {"id": "cal_1", "title": "Spieleabend", "description": "Wir spielen zusammen.", "category": "gaming",
+              "accessType": "group", "startsAt": "2099-01-01T19:00:00.000Z", "endsAt": "2099-01-01T21:00:00.000Z",
+              "languages": ["deu"], "platforms": ["standalonewindows"], "interestedUserCount": 4}
+        return j(ev if p.endswith("/next") else {"results": [ev], "totalCount": 1, "hasNext": False})
+    if p == "/file/image" and m == "POST":
+        return j({"id": "file_00000000-0000-0000-0000-000000000001", "versions": []})
+    if p == "/files":
+        return j([{"id": "file_00000000-0000-0000-0000-000000000002",
+                   "versions": [{"version": 1, "file": {"url": "https://api.vrchat.cloud/api/1/file/x/1/file"}}]}])
     if m in ("POST", "PUT", "DELETE"):
         return j({"ok": True})
     if not p.startswith("/"):

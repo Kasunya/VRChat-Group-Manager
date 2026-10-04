@@ -22,9 +22,11 @@ from .pages.groupsettings import GroupSettingsPage
 from .pages.instances import InstancesPage
 from .pages.lists import BansPage, InvitesPage, RequestsPage
 from .pages.login import LoginPage
+from .pages.events import EventsPage
 from .pages.massban import MassBanPage
 from .pages.members import MembersPage
 from .pages.moderation import ModerationPage
+from .pages.overview import OverviewPage
 from .pages.posts import PostsPage
 from .pages.profile import ProfilePage
 from .pages.roles import RolesPage
@@ -35,10 +37,11 @@ from .widgets import ImageView, Skeleton, ToastHost, hbox, label, vbox
 
 log = logging.getLogger(__name__)
 
-NAV = [("dashboard", "nav.dashboard", "layout-dashboard"), ("members", "nav.members", "users"),
+NAV = [("overview", "nav.overview", "house"), ("dashboard", "nav.dashboard", "layout-dashboard"), ("members", "nav.members", "users"),
        ("instances", "nav.instances", "globe"), ("moderation", "nav.moderation", "gavel"),
        ("bans", "nav.bans", "ban"), ("requests", "nav.requests", "inbox"), ("invites", "nav.invites", "mail"),
-       ("roles", "nav.roles", "shield"), ("posts", "nav.posts", "megaphone"), ("audit", "nav.audit", "scroll-text"),
+       ("roles", "nav.roles", "shield"), ("posts", "nav.posts", "megaphone"), ("events", "nav.events", "calendar"),
+       ("audit", "nav.audit", "scroll-text"),
        ("massban", "nav.massban", "user-x"), ("groupsettings", "nav.groupsettings", "sliders-horizontal")]
 BOTTOM = [("settings", "nav.settings", "settings"), ("_switch", "nav.switch_group", "arrow-left-right"),
           ("_logout", "nav.logout", "log-out")]
@@ -57,8 +60,8 @@ class Shell(QWidget):
         self.stack = FadeStack()
         self.stack.setObjectName("Content")
         self.pages = {}
-        for cls in (DashboardPage, MembersPage, InstancesPage, ModerationPage, BansPage, RequestsPage, InvitesPage,
-                    RolesPage, PostsPage, AuditPage, MassBanPage, GroupSettingsPage, SettingsPage, ProfilePage):
+        for cls in (OverviewPage, DashboardPage, MembersPage, InstancesPage, ModerationPage, BansPage, RequestsPage,
+                    InvitesPage, RolesPage, PostsPage, EventsPage, AuditPage, MassBanPage, GroupSettingsPage, SettingsPage, ProfilePage):
             page = cls(ctx)
             self.pages[page.key] = page
             self.stack.addWidget(page)
@@ -95,7 +98,7 @@ class Shell(QWidget):
         self.me_avatar.set_url(F.user_icon(me))
         self.history.clear()
         self.current = ""
-        self.navigate("dashboard")
+        self.navigate("overview")
         # Mitglieder im Hintergrund laden (Rollen in Instanz-/Profilansichten, Rechteprüfung)
         QTimer.singleShot(800, lambda: self.ctx.load_members(owner=self))
 

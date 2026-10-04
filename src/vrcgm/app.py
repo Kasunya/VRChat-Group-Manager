@@ -111,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
     set_theme_manager(tm)
     tm.apply()
     from .ui.images import init_images
-    images = init_images(paths.cache_dir())
+    images = init_images(paths.cache_dir(settings.get("cache_dir") or ""))
 
     from .core.logwatcher import LogWatcher, default_log_dir
     custom_log_dir = settings.get("vrchat_log_dir")
