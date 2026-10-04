@@ -135,3 +135,13 @@ def test_2fa_device_survives_expired_session(db):
     assert [a["user_id"] for a in ss.accounts()] == ["usr_dev"]
     ss.forget("usr_dev")
     assert ss.device_cookies("devname") == {}
+
+
+def test_saved_password_encrypted_and_forgotten(db):
+    ss = SessionStore(db)
+    assert ss.save_password("usr_pw", "name", "s3cret")
+    raw = db.session_blob("pw:usr_pw")
+    assert raw and b"s3cret" not in raw  # DPAPI-verschlüsselt
+    assert ss.password("usr_pw") == ("name", "s3cret")
+    db.remove_account("usr_pw")
+    assert ss.password("usr_pw") is None

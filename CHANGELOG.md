@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.9 – 2026-10-04 (nur Beta)
+
+### Neu
+- Login: Option „Passwort merken (automatisch neu anmelden)“ – standardmäßig aus. Wie bei VRCX meldet sich die App
+  selbst neu an, wenn VRChat die Sitzung beendet (beim Start und während der Nutzung). Zusammen mit dem gemerkten
+  2FA-Gerät ist dafür kein Code nötig. Das Passwort liegt DPAPI-verschlüsselt in der Datenbank, ist nie Teil von
+  Exporten/Backups und wird bei „Abmelden + vergessen“, beim Entfernen des Accounts oder bei falschem Passwort gelöscht.
+
 ## 1.0.8 – 2026-10-04 (nur Beta)
 
 ### Neu

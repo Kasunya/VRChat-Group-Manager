@@ -151,7 +151,8 @@ class Database:
     def remove_account(self, user_id: str) -> None:
         with self.transaction():
             self.conn.execute("DELETE FROM accounts WHERE user_id=?", (user_id,))
-            self.conn.execute("DELETE FROM sessions WHERE user_id IN (?, ?)", (user_id, "2fa:" + user_id))
+            self.conn.execute("DELETE FROM sessions WHERE user_id IN (?, ?, ?)",
+                              (user_id, "2fa:" + user_id, "pw:" + user_id))
 
     # ---------------------------------------------------------------- Sessions (verschlüsselt)
     def save_session_blob(self, user_id: str, blob: bytes) -> None:

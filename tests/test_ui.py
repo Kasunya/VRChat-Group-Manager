@@ -217,3 +217,18 @@ def test_dialogs_embedded_in_main_window(env):
     panel.reject()
     pump(100)
     assert not panel.isVisible()
+
+
+def test_expired_session_relogin_with_saved_password(env):
+    """Passwort merken: abgelaufene Sitzung wird automatisch erneuert statt zum Login zu springen."""
+    _, ctx, win = env
+    if not ctx.api:
+        login_and_open(ctx, win)
+    ctx.sessions.save_password(fakeapi.ME, "tester", "geheim")
+    old_api = ctx.api
+    ctx._expired.emit()
+    assert wait_for(lambda: ctx.api is not None and ctx.api is not old_api)
+    pump(100)
+    assert win.stack.currentWidget() is not win.login and ctx.me["id"] == fakeapi.ME
+    ctx.sessions.forget(fakeapi.ME)
+    assert ctx.sessions.password(fakeapi.ME) is None

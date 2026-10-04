@@ -70,7 +70,7 @@ Bei Abstürzen (auch nativen in Qt) schreibt die App einen Bericht nach
 
 ## Sicherheit
 
-- Passwörter werden nie gespeichert. Sessions (Cookies) liegen mit Windows DPAPI verschlüsselt in der Datenbank.
+- Passwörter werden nur mit „Passwort merken“ (opt-in, wie VRCX) gespeichert. Passwort und Sessions (Cookies) liegen mit Windows DPAPI verschlüsselt in der Datenbank und sind nicht Teil von Exporten.
 - Eine alte `accounts.json` (Klartext) wird beim ersten Start übernommen, verschlüsselt und danach gelöscht.
 - Cookies gehen nur an `vrchat.cloud`/`vrchat.com`, nie an CDN-Weiterleitungen; Logs enthalten keine Tokens.
 

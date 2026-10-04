@@ -1,5 +1,5 @@
 """Gespeicherte Logins: Accounts (Name, Bild) in der Datenbank, Cookies DPAPI-verschlüsselt.
-Passwörter werden nie gespeichert."""
+Das Passwort nur, wenn "Passwort merken" aktiv ist (ebenfalls DPAPI, wie VRCX)."""
 from __future__ import annotations
 
 import json
@@ -10,6 +10,7 @@ from .db import Database
 
 log = logging.getLogger(__name__)
 
+PASSWORD = "pw:"  # optional: Zugangsdaten für automatisches Neu-Anmelden
 DEVICE = "2fa:"  # eigener Eintrag für das 2FA-"Gerät merken"-Cookie: überlebt eine abgelaufene Sitzung
 
 
@@ -72,6 +73,22 @@ class SessionStore:
         """Alles zu diesem Account vergessen (Abmelden + vergessen)."""
         self.db.delete_session(user_id)
         self.db.delete_session(DEVICE + user_id)
+        self.forget_password(user_id)
+
+    # ---------------------------------------------------------------- Passwort merken (opt-in)
+    def save_password(self, uid: str, username: str, password: str) -> bool:
+        blob = self._protect({"u": username, "p": password}) if uid and username and password else None
+        if blob is None:
+            return False
+        self.db.save_session_blob(PASSWORD + uid, blob)
+        return True
+
+    def password(self, uid: str) -> tuple[str, str] | None:
+        d = self.load(PASSWORD + uid) if uid else None
+        return (d["u"], d["p"]) if d and d.get("u") and d.get("p") else None
+
+    def forget_password(self, uid: str) -> None:
+        self.db.delete_session(PASSWORD + uid)
 
     def accounts(self) -> list[dict]:
         rows = self.db.accounts()

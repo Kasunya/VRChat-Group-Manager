@@ -203,11 +203,17 @@ class MainWindow(QMainWindow):
     def autostart(self) -> None:
         s = self.ctx.settings
         uid = s.get("last_account")
-        cookies = self.ctx.sessions.load(uid) if uid and s.get("auto_login") else None
-        if not cookies:
+        if not (uid and s.get("auto_login")):
             self.show_login("")
             return
+        cookies = self.ctx.sessions.load(uid)
         acc = next((a for a in self.ctx.db.accounts() if a["user_id"] == uid), {"user_id": uid})
+        if not cookies:
+            if self.ctx.sessions.password(uid):
+                self._relogin(uid, acc)
+            else:
+                self.show_login("")
+            return
         self.splash_text.setText(tr("start.auto_login", name=acc.get("display_name") or ""))
         client = self.ctx.make_client(cookies)
         api = VRChatApi(client)
@@ -218,11 +224,19 @@ class MainWindow(QMainWindow):
         def failed(exc):
             if isinstance(exc, SessionExpired):
                 self.ctx.sessions.discard(uid)
-                self.show_login(tr("login.expired", name=acc.get("display_name", "")))
+                if self.ctx.sessions.password(uid):
+                    self._relogin(uid, acc)
+                else:
+                    self.show_login(tr("login.expired", name=acc.get("display_name", "")))
             else:
                 self.show_login(tr("login.check_failed", error=str(exc)))
             return True
         self.ctx.run(lambda: api.auth.current_user(notify_expired=False), done, failed, owner=self)
+
+    def _relogin(self, uid: str, acc: dict) -> None:
+        self.splash_text.setText(tr("start.auto_login", name=acc.get("display_name") or ""))
+        self.ctx.relogin(uid, lambda client, user: self.ctx.start_session(client, user, True),
+                         lambda msg: self.show_login(msg or tr("login.expired", name=acc.get("display_name", ""))))
 
     def show_login(self, message: str = "") -> None:
         self.login.reset(message, error=bool(message))

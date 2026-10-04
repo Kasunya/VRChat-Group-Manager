@@ -140,6 +140,11 @@ class LoginPage(QWidget):
         self.save.setChecked(True)
         self.save.setToolTip(tr("login.save_tip"))
         form.lay.addWidget(self.save)
+        self.remember_pw = QCheckBox(tr("login.save_pw"))
+        self.remember_pw.setToolTip(tr("login.save_pw_tip"))
+        self.save.toggled.connect(self.remember_pw.setEnabled)
+        self.save.toggled.connect(lambda on: on or self.remember_pw.setChecked(False))
+        form.lay.addWidget(self.remember_pw)
         self.btn = Button(tr("login.button"), "", "primary")
         self.btn.setFixedHeight(40)
         self.btn.clicked.connect(self.do_login)
@@ -221,6 +226,7 @@ class LoginPage(QWidget):
         client = self.ctx.make_client(self.ctx.sessions.device_cookies(u))  # gemerktes Gerät: kein 2FA-Code
         api = VRChatApi(client)
         save = self.save.isChecked()
+        creds = (u, p, save and self.remember_pw.isChecked())
 
         def done(res):
             self.pw.clear()
@@ -229,26 +235,36 @@ class LoginPage(QWidget):
                 self.set_busy(False, "")
                 dlg = TwoFADialog(self.window(), self.ctx, api, res.two_factor)
                 if dlg.exec() == QDialog.Accepted:
-                    self.finish(client, dlg.user, save)
+                    self.finish(client, dlg.user, save, creds)
                 else:
                     log.info("Login: 2FA dialog cancelled")
                     self.fail(tr("login.2fa_cancelled"))
             else:
-                self.finish(client, res.user, save)
+                self.finish(client, res.user, save, creds)
 
         def failed(exc):
             self.fail(str(exc) if isinstance(exc, ApiError) else tr("login.failed", error=str(exc)))
             return True
         self.ctx.run(lambda: api.auth.login(u, p), done, failed, owner=self)
 
-    def finish(self, client, user: dict, save: bool) -> None:
+    def finish(self, client, user: dict, save: bool, creds: tuple | None = None) -> None:
         log.info("Login successful (save session: %s)", save)
+        if creds is not None:  # Login mit Passwort: "Passwort merken" übernehmen oder Gemerktes löschen
+            u, p, remember = creds
+            if remember:
+                self.ctx.sessions.save_password(user.get("id", ""), u, p)
+            else:
+                self.ctx.sessions.forget_password(user.get("id", ""))
         saved = self.ctx.start_session(client, user, save)
         if save and not saved:
             self.ctx.toast(tr("login.save_failed"), "warning")
 
     def login_saved(self, acc: dict) -> None:
         cookies = self.ctx.sessions.load(acc["user_id"])
+        if not cookies and self.ctx.sessions.password(acc["user_id"]):
+            self.set_busy(True, tr("login.busy_saved", name=acc.get("display_name", "")))
+            self.ctx.relogin(acc["user_id"], lambda client, user: self.finish(client, user, True), self.fail)
+            return
         if not cookies:
             self.user.setText(acc.get("username") or "")
             self.fail(tr("login.need_password", name=acc.get("display_name", "")))
@@ -267,6 +283,9 @@ class LoginPage(QWidget):
         def failed(exc):
             if isinstance(exc, SessionExpired):
                 self.ctx.sessions.discard(acc["user_id"])
+                if self.ctx.sessions.password(acc["user_id"]):
+                    self.ctx.relogin(acc["user_id"], lambda client, user: self.finish(client, user, True), on_fail)
+                    return
                 self.render_accounts()
                 on_fail(tr("login.expired", name=acc.get("display_name", "")))
             else:

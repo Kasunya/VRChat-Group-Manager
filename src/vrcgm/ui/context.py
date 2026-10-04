@@ -9,7 +9,7 @@ from typing import Any, Callable
 from PySide6.QtCore import QObject, Signal
 
 from .. import USER_AGENT
-from ..api import ApiError, Forbidden, NetworkError, SessionExpired, VRChatApi, VRCClient
+from ..api import ApiError, Forbidden, InvalidCredentials, NetworkError, SessionExpired, VRChatApi, VRCClient
 from ..core import fields as F
 from ..core.actions import ACTIONS, API, LOCAL
 from ..core.logwatcher import LogWatcher
@@ -17,7 +17,7 @@ from ..core.permissions import Check, GroupContext
 from ..i18n import tr
 from ..storage.db import Database
 from ..storage.modstore import ModStore
-from ..storage.sessions import SessionStore
+from ..storage.sessions import DEVICE, SessionStore
 from ..storage.settings import Settings
 from .worker import run_async
 
@@ -48,6 +48,7 @@ class AppContext(QObject):
         self.me: dict = {}
         self.toast: Callable[[str, str], None] = lambda text, kind="info": None
         self.window = None
+        self._relogging = False
         self._expired.connect(self._on_expired)
         self.reset_group()
 
@@ -92,12 +93,53 @@ class AppContext(QObject):
         self.me = {}
         self.reset_group()
 
+    def relogin(self, uid: str, ok: Callable[[VRCClient, dict], None], fail: Callable[[str], None]) -> None:
+        """Abgelaufene Sitzung mit dem gemerkten Passwort erneuern (wie VRCX). Mit gemerktem 2FA-Gerät ohne Code."""
+        creds = self.sessions.password(uid)
+        if not creds:
+            fail("")
+            return
+        client = self.make_client(self.sessions.load(DEVICE + uid) or {})
+        api = VRChatApi(client)
+
+        def done(res):
+            if res.needs_2fa or not res.user:
+                log.info("Re-login: 2FA code required")
+                fail(tr("login.relogin_2fa"))
+                return
+            log.info("Session renewed with saved password")
+            ok(client, res.user)
+
+        def failed(exc):
+            if isinstance(exc, InvalidCredentials):
+                self.sessions.forget_password(uid)  # Passwort wurde geändert
+                fail(tr("login.relogin_bad_pw"))
+            else:
+                fail(tr("login.check_failed", error=str(exc)))
+            return True
+        self.run(lambda: api.auth.login(*creds), done, failed)
+
     def _on_expired(self) -> None:
-        if not self.api:
+        if not self.api or self._relogging:
             return
         uid = self.me.get("id", "")
         if uid:
             self.sessions.discard(uid)  # Session ist ungültig -> verwerfen
+        if uid and self.sessions.password(uid):
+            self._relogging = True
+
+            def ok(client, user):
+                self._relogging = False
+                self.api, self.me = VRChatApi(client), user
+                self.sessions.save(user, client.cookies)
+                self.toast(tr("session.renewed"), "success")
+
+            def fail(msg):
+                self._relogging = False
+                self._clear_session()
+                self.session_ended.emit(msg or tr("session.expired"))
+            self.relogin(uid, ok, fail)
+            return
         self._clear_session()
         self.session_ended.emit(tr("session.expired"))
 
