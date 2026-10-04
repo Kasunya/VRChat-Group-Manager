@@ -4,10 +4,10 @@ from __future__ import annotations
 import json
 from typing import Callable, Iterable
 
-from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QRect, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEasingCurve, QEvent, QObject, QPoint, QPropertyAnimation, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (QColor, QFontMetrics, QGuiApplication, QImage, QLinearGradient, QPainter,
                            QPainterPath, QPen, QPixmap)
-from PySide6.QtWidgets import (QCheckBox, QColorDialog, QDialog, QFrame, QGraphicsOpacityEffect, QGridLayout,
+from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QDialog, QFrame, QGraphicsOpacityEffect, QGridLayout,
                                QHBoxLayout, QLabel, QLayout, QLayoutItem, QLineEdit, QPlainTextEdit,
                                QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
@@ -789,12 +789,164 @@ def copy_text(text: str) -> None:
     QGuiApplication.clipboard().setText(text)
 
 
+# ============================================================================ Eingebettete Dialoge
+_OPEN: list["_Backdrop"] = []  # offene eingebettete Dialoge, oberster zuletzt
+
+
+class _ModalGuard(QObject):
+    """Hält Tastatur und Fokus im obersten eingebetteten Dialog (die abgedunkelte Fläche fängt die Maus ab)."""
+    KEYS = (QEvent.KeyPress, QEvent.KeyRelease, QEvent.ShortcutOverride)
+
+    def eventFilter(self, obj, e):  # noqa: N802
+        if not _OPEN or not isinstance(obj, QWidget) or e.type() not in (*self.KEYS, QEvent.FocusIn):
+            return False
+        top = _OPEN[-1]
+        try:
+            if obj.window() is not top.host or top.isAncestorOf(obj):
+                return False
+        except RuntimeError:
+            return False
+        if e.type() == QEvent.FocusIn:
+            QTimer.singleShot(0, top.focus_dialog)
+            return False
+        top.focus_dialog()
+        return True
+
+
+_guard: _ModalGuard | None = None
+
+
+class _Backdrop(QWidget):
+    """Abgedunkelte Fläche über dem Hauptfenster, auf der ein Dialog liegt – kein eigenes Fenster.
+    ``side``: als Seitenleiste rechts (volle Höhe) statt mittig."""
+
+    def __init__(self, host: QWidget, dialog: QDialog, side: bool):
+        super().__init__(host)
+        self.host, self.dialog, self.side = host, dialog, side
+        self._t = 0.0
+        self._fader = anim.Fader(self, self._set, 180)
+        dialog.setParent(self, Qt.Widget)
+        dialog.setProperty("embedded", True)
+        host.installEventFilter(self)
+        dialog.installEventFilter(self)
+        self.setGeometry(host.rect())
+        self.hide()
+
+    def _set(self, v: float) -> None:
+        self._t = v
+        self.place()
+        self.update()
+
+    def place(self) -> None:
+        d, W, H = self.dialog, self.width(), self.height()
+        if self.side:
+            w = min(max(d.minimumWidth(), 560), W - 80)
+            d.setGeometry(W - w + int((1 - self._t) * 48), 0, w, H)
+            return
+        w = min(max(d.minimumWidth(), d.sizeHint().width()), W - 48)
+        lay = d.layout()
+        h = lay.totalHeightForWidth(w) if lay is not None and lay.hasHeightForWidth() else d.sizeHint().height()
+        h = min(max(h, d.minimumSizeHint().height()), H - 48)
+        d.setGeometry((W - w) // 2, (H - h) // 2 + int((1 - self._t) * 12), w, h)
+
+    def focus_dialog(self) -> None:
+        try:
+            fw = self.dialog.focusWidget()
+            if fw is None or not fw.isVisible():
+                fw = next((w for w in self.dialog.findChildren(QWidget) if w.isVisible() and w.isEnabled()
+                           and w.focusPolicy() & Qt.TabFocus), self.dialog)
+            fw.setFocus(Qt.OtherFocusReason)
+        except RuntimeError:
+            pass
+
+    def eventFilter(self, obj, e):  # noqa: N802
+        if obj is self.host and e.type() == QEvent.Resize:
+            self.setGeometry(self.host.rect())
+            self.place()
+        elif obj is self.dialog:
+            if e.type() == QEvent.ShowToParent:
+                self._open()
+            elif e.type() == QEvent.HideToParent:
+                self._close()
+        return False
+
+    def _open(self) -> None:
+        global _guard
+        if _guard is None:
+            _guard = _ModalGuard()
+            QApplication.instance().installEventFilter(_guard)
+        if self in _OPEN:
+            _OPEN.remove(self)
+        _OPEN.append(self)
+        self.setGeometry(self.host.rect())
+        self.show()
+        self.raise_()
+        host = getattr(self.host, "_toast_host", None)
+        for t in getattr(host, "toasts", []):  # Toasts bleiben sichtbar
+            t.raise_()
+        self._fader.jump(0.0)
+        self._fader.to(1.0)
+        anim.fade_in(self.dialog, 180)
+        QTimer.singleShot(0, self.focus_dialog)
+
+    def _close(self) -> None:
+        if self in _OPEN:
+            _OPEN.remove(self)
+        self.hide()
+        if _OPEN:
+            QTimer.singleShot(0, _OPEN[-1].focus_dialog)
+        QTimer.singleShot(0, self._dispose)
+
+    def _dispose(self) -> None:
+        """Dialog wieder freigeben (gehört danach Python) und die Fläche löschen."""
+        try:
+            if self.dialog.isVisible():
+                return
+            self.host.removeEventFilter(self)
+            self.dialog.removeEventFilter(self)
+            self.dialog.setParent(None)
+            self.deleteLater()
+        except RuntimeError:
+            pass
+
+    def paintEvent(self, _):  # noqa: N802
+        p = QPainter(self)
+        p.fillRect(self.rect(), QColor(0, 0, 0, int((150 if theme().is_dark() else 90) * self._t)))
+
+    def mousePressEvent(self, e):  # noqa: N802
+        if self.side and not self.dialog.geometry().contains(e.position().toPoint()):
+            self.dialog.reject()  # Klick neben die Seitenleiste schließt sie
+        e.accept()
+
+
+def embed(dialog: QDialog, parent: QWidget | None, side: bool = False) -> None:
+    """Dialog ins Hauptfenster einbetten statt als eigenes Fenster zu öffnen (ohne Elternfenster: normales Fenster)."""
+    host = parent.window() if parent is not None else None
+    if host is not None and host.isVisible():  # unsichtbares Fenster: sonst bliebe der Dialog unsichtbar
+        _Backdrop(host, dialog, side)
+
+
+def paint_embedded(dialog: QDialog, side: bool = False) -> None:
+    t = theme()
+    p = QPainter(dialog)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setPen(QPen(t.c("border"), 1))
+    p.setBrush(t.c("bg"))
+    rect = QRectF(dialog.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+    if side:
+        p.drawRect(rect.adjusted(0, -1, 1, 1))
+    else:
+        r = t.radius + 4
+        p.drawRoundedRect(rect, r, r)
+
+
 # ============================================================================ Dialoge
 class Dialog(QDialog):
-    """Basisdialog im App-Stil."""
+    """Basisdialog im App-Stil – liegt eingebettet im Hauptfenster."""
 
     def __init__(self, parent: QWidget | None, title: str, width: int = 460):
         super().__init__(parent)
+        embed(self, parent)
         self.setWindowTitle(title)
         self.setMinimumWidth(width)
         self.setWindowFlag(Qt.WindowContextHelpButtonHint, False)
@@ -808,6 +960,12 @@ class Dialog(QDialog):
         self.buttons.addStretch(1)
         self.root.addSpacing(4)
         self.root.addLayout(self.buttons)
+
+    def paintEvent(self, e):  # noqa: N802
+        if self.isWindow():
+            super().paintEvent(e)
+        else:
+            paint_embedded(self)
 
     def add_button(self, text: str, variant: str = "secondary", role: str = "reject", icon: str = "") -> Button:
         b = Button(text, icon, variant)

@@ -71,6 +71,7 @@ def _mix(a: str, b: str, t: float) -> str:
 QSS = Template("""
 * { font-family: "$font_family"; font-size: ${fs}px; color: $text; }
 QMainWindow, QDialog, #Root { background: $bg; }
+QDialog[embedded="true"] { background: transparent; }
 QWidget#PageHost, QWidget#Page, QStackedWidget#Content, QScrollArea#PageScroll > QWidget > QWidget { background: $bg; }
 QScrollArea { background: transparent; border: none; }
 QScrollArea > QWidget > QWidget { background: transparent; }

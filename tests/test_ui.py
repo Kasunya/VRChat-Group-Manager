@@ -197,3 +197,23 @@ def test_massban_parse_commas_and_lines():
     text = "Nutzer1, Nutzer2,Nutzer3\nusr_11111111-1111-1111-1111-111111111111; nutzer1\n# Kommentar, ignoriert\n\n,Nutzer4,"
     assert MassBanPage.parse_lines(text) == ["Nutzer1", "Nutzer2", "Nutzer3",
                                              "usr_11111111-1111-1111-1111-111111111111", "Nutzer4"]
+
+
+def test_dialogs_embedded_in_main_window(env):
+    """Dialoge und Moderationspanel liegen im Hauptfenster statt als eigene Fenster."""
+    _, ctx, win = env
+    from vrcgm.ui.widgets import Dialog
+    d = Dialog(win, "Test")
+    d.add_button("OK", "primary", "accept")
+    d.show()
+    pump(100)
+    assert not d.isWindow() and d.window() is win and d.isVisible()
+    d.accept()
+    pump(100)
+    win.shell.open_moderation(fakeapi.MEMBERS[1]["userId"], "Bjarne")
+    pump(200)
+    panel = win.shell._panels[-1]
+    assert not panel.isWindow() and panel.window() is win and panel.isVisible()
+    panel.reject()
+    pump(100)
+    assert not panel.isVisible()

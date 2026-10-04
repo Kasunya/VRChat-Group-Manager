@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.7 – 2026-10-04
+
+### Geändert
+- Keine separaten Fenster mehr: Dialoge (Bestätigungen, 2FA, Rollen, Posts, Details, Fehler, Hinweise) erscheinen
+  eingebettet und abgedunkelt im Hauptfenster; das Moderationspanel gleitet als Seitenleiste von rechts herein
+  (Klick daneben oder Esc schließt es). Nur die Windows-Dateiauswahl und die Farbauswahl bleiben Systemdialoge.
+
 ## 1.0.6 – 2026-10-03
 
 ### Neu

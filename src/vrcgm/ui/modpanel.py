@@ -18,7 +18,7 @@ from ..core.location import parse_location
 from ..i18n import tr
 from .tables import Col, RecordModel, Table
 from .widgets import (Button, Chip, FlowLayout, ImageView, KVGrid, SectionCard, confirm, copy_text, gate, hbox,
-                      kind_label, label, scroll_wrap, vbox)
+                      embed, kind_label, label, paint_embedded, scroll_wrap, vbox)
 
 VARIANT = {"group_ban": "danger", "group_kick": "warning", "block": "subtle-danger"}
 
@@ -26,8 +26,10 @@ VARIANT = {"group_ban": "danger", "group_kick": "warning", "block": "subtle-dang
 class ModerationPanel(QDialog):
     def __init__(self, ctx, user_id: str, name: str, source: str, parent=None):
         super().__init__(parent)
+        embed(self, parent, side=True)  # Seitenleiste im Hauptfenster statt eigenem Fenster
         self.ctx, self.uid, self.name, self.source = ctx, user_id, name or user_id, source
         self.setWindowTitle(tr("mod.title", name=self.name))
+        self.setMinimumWidth(640)
         self.resize(640, 820)
         self.buttons: dict[str, Button] = {}
         outer = vbox(margins=(0, 0, 0, 0))
@@ -100,11 +102,19 @@ class ModerationPanel(QDialog):
         close.clicked.connect(self.accept)
         self.lay.addLayout(hbox("stretch", close))
 
+        # Breite der Seitenleiste nach dem Inhalt (Buttonreihen umbrechen nicht)
+        self.setMinimumWidth(max(640, content.minimumSizeHint().width() + 16))
         self.refresh_history()
         self.update_gates()
         ctx.case_added.connect(self._case_added)
         ctx.members_changed.connect(self.update_gates)
         self.load_info()
+
+    def paintEvent(self, e):  # noqa: N802
+        if self.isWindow():
+            super().paintEvent(e)
+        else:
+            paint_embedded(self, side=True)
 
     # ---------------------------------------------------------------- Aufbau
     def section(self, title: str, kind: str, keys: list[str], hint: str = "") -> SectionCard:
