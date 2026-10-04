@@ -121,3 +121,17 @@ def test_dpapi_roundtrip():
 def test_log_redaction():
     text = redact("Cookie: auth=authcookie_1234abcd-0000; twoFactorAuth=xyz.abc and Authorization: Basic Zm9vOmJhcg==")
     assert "1234abcd" not in text and "xyz.abc" not in text and "Zm9v" not in text
+
+
+def test_2fa_device_survives_expired_session(db):
+    """Abgelaufene Sitzung: das gemerkte 2FA-Gerät bleibt, Login braucht dann nur das Passwort."""
+    ss = SessionStore(db)
+    user = {"id": "usr_dev", "displayName": "Dev", "username": "devname"}
+    assert ss.save(user, {"auth": "authcookie_a", "twoFactorAuth": "tfa_b"})
+    ss.discard("usr_dev")
+    assert ss.load("usr_dev") is None
+    assert ss.device_cookies("DevName") == {"twoFactorAuth": "tfa_b"}
+    assert ss.device_cookies("someone") == {}
+    assert [a["user_id"] for a in ss.accounts()] == ["usr_dev"]
+    ss.forget("usr_dev")
+    assert ss.device_cookies("devname") == {}

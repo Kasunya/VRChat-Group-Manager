@@ -72,7 +72,10 @@ class ModerationPanel(QDialog):
                          ["group_kick", "group_ban", "group_unban"])
         prof = Button(tr("mod.open_profile"), "user")
         prof.clicked.connect(self.open_profile)
-        g.body.addLayout(hbox(prof, "stretch"))
+        web = Button(tr("mod.open_website"), "globe")
+        web.setToolTip(f"https://vrchat.com/home/user/{user_id}")
+        web.clicked.connect(self.open_website)
+        g.body.addLayout(hbox(prof, web, "stretch"))
         self.lay.addWidget(g)
         self.lay.addWidget(self.section(tr("mod.sec.personal"), API, ["block", "unblock", "mute", "unmute"],
                                         hint=tr("mod.personal_hint")))
@@ -169,6 +172,11 @@ class ModerationPanel(QDialog):
             if ok:
                 self.load_info()
         self.ctx.perform(key, self.uid, self.name, reason=reason, source=self.source, on_done=done, owner=self)
+
+    def open_website(self) -> None:
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        QDesktopServices.openUrl(QUrl(f"https://vrchat.com/home/user/{self.uid}"))
 
     def open_profile(self) -> None:
         self.accept()

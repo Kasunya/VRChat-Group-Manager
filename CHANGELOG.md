@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.8 – 2026-10-04 (nur Beta)
+
+### Neu
+- Instanzen: Die aktuelle Instanz hat Tabs „Spieler“ und „Instanz-Infos“ – die Spielerliste bekommt den ganzen Platz.
+- Moderationspanel: Knopf „Auf der Website ansehen“ öffnet das VRChat-Profil (vrchat.com) im Browser.
+- Login: Das 2FA-Cookie („Gerät merken“) wird getrennt verschlüsselt gespeichert. Läuft die Sitzung bei VRChat ab,
+  reicht beim nächsten Login das Passwort – ohne E-Mail-Code. „Abmelden + vergessen“ löscht es mit.
+
+### Behoben
+- Instanzen: Profilbilder von Spielern, die keine Gruppenmitglieder sind, fehlten; sie werden jetzt nachgeladen
+  und zwischengespeichert.
+
 ## 1.0.7 – 2026-10-04
 
 ### Geändert

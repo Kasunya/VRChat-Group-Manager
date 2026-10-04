@@ -2,15 +2,16 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import QMenu, QSplitter, QWidget
+from PySide6.QtWidgets import QMenu, QSplitter, QStackedWidget, QWidget
 
+from ...api import ApiError
 from ...core import fields as F
 from ...core.actions import API, LOCAL
 from ...core.location import parse_location, region_label
 from ...i18n import tr
 from ..icons import icon
 from ..tables import Col, RecordModel, Table
-from ..widgets import Button, Chip, Dialog, KVGrid, SectionCard, copy_text, hbox, json_pretty, label
+from ..widgets import Button, Chip, Dialog, KVGrid, SectionCard, Segmented, copy_text, hbox, json_pretty, label, vbox
 from .base import Page, StateView
 
 
@@ -24,6 +25,8 @@ class InstancesPage(Page):
         self._seen = -1
         self._detail: dict = {}
         self._detail_loc = ""
+        self._icons: dict[str, str] = {}   # Profilbilder von Spielern, die keine Gruppenmitglieder sind
+        self._icon_pending: set[str] = set()
 
         split = QSplitter(Qt.Vertical)
         split.setChildrenCollapsible(False)
@@ -37,8 +40,19 @@ class InstancesPage(Page):
         cur.header.insertWidget(2, Chip(tr("instances.from_log"), "text_muted"))
         self.vr_state = Chip("", "text_muted")
         cur.header.addWidget(self.vr_state)
+        # Tabs: Spielerliste | Instanz-Infos
+        self.cur_tabs = Segmented([tr("instances.tab.players"), tr("instances.tab.info")])
+        cur.body.addWidget(self.cur_tabs)
+        self.cur_stack = QStackedWidget()
+        self.cur_tabs.changed.connect(self.cur_stack.setCurrentIndex)
+        cur.body.addWidget(self.cur_stack, 1)
+        players_tab, info_tab = QWidget(), QWidget()
+        pl, il = vbox(spacing=8), vbox(spacing=8)
+        players_tab.setLayout(pl)
+        info_tab.setLayout(il)
         self.cur_kv = KVGrid()
-        cur.body.addWidget(self.cur_kv)
+        il.addWidget(self.cur_kv)
+        il.addStretch(1)
         self.players_model = RecordModel([
             Col(tr("col.name"), lambda p: p["name"], 220, avatar=lambda p: p.get("icon", ""),
                 sort=lambda p: p["name"].lower()),
@@ -53,8 +67,10 @@ class InstancesPage(Page):
         self.players.setContextMenuPolicy(Qt.CustomContextMenu)
         self.players.customContextMenuRequested.connect(self.player_menu)
         self.players_state = StateView(self.players, empty_icon="users")
-        cur.body.addWidget(label(tr("instances.players_hint"), muted=True))
-        cur.body.addWidget(self.players_state, 1)
+        pl.addWidget(label(tr("instances.players_hint"), muted=True))
+        pl.addWidget(self.players_state, 1)
+        self.cur_stack.addWidget(players_tab)
+        self.cur_stack.addWidget(info_tab)
         tl.addWidget(cur, 3)
 
         feed = SectionCard(tr("instances.feed"), LOCAL)
@@ -148,16 +164,54 @@ class InstancesPage(Page):
                     self._seen = -1
                 self.ctx.run(lambda: api.instances.get(location), done, owner=self, silent=True)
         players = sorted(snap["players"], key=lambda p: p["name"].lower())
+        missing = []
         for p in players:
-            m = self.ctx.members.get(p.get("uid") or "")
-            if m:
-                p["icon"] = F.member_icon(m)
+            uid = p.get("uid") or ""
+            m = self.ctx.members.get(uid)
+            p["icon"] = (F.member_icon(m) if m else "") or self._icons.get(uid, "")
+            if not p["icon"] and uid:
+                cached = self.ctx.db.cached_user(uid)
+                if cached and F.user_icon(cached):
+                    p["icon"] = self._icons[uid] = F.user_icon(cached)
+                else:
+                    missing.append(uid)
+        self.load_icons(missing)
         self.players_model.set_rows(players)
         if players:
             self.players_state.show_content()
         else:
             self.players_state.show_empty(tr("instances.no_players"), tr("instances.no_players_hint"))
         self.feed_model.set_rows(snap["events"][:200])
+
+    def load_icons(self, uids: list[str]) -> None:
+        """Profilbilder von Nicht-Mitgliedern nachladen (GET /users/{id}, zwischengespeichert)."""
+        todo = [u for u in uids if u not in self._icon_pending and u not in self._icons]
+        if not todo or not self.ctx.api:
+            return
+        self._icon_pending.update(todo)
+        api, db = self.ctx.api, self.ctx.db
+
+        def work():
+            out = {}
+            for uid in todo:
+                try:
+                    u = api.users.get(uid, cache_ttl=600)
+                except ApiError:
+                    out[uid] = ""  # nicht erneut versuchen
+                    continue
+                db.cache_user(u)
+                out[uid] = F.user_icon(u)
+            return out
+
+        def done(icons):
+            self._icons.update(icons)
+            self._icon_pending.difference_update(todo)
+            self._seen = -1  # neu zeichnen
+
+        def failed(_exc):
+            self._icon_pending.difference_update(todo)
+            return True
+        self.ctx.run(work, done, failed, owner=self, silent=True)
 
     def selected_player(self) -> dict | None:
         return self.players.current_row()

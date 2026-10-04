@@ -80,7 +80,7 @@ class AppContext(QObject):
 
     def logout(self, forget: bool = False) -> None:
         if self.me and forget:
-            self.sessions.discard(self.me.get("id", ""))
+            self.sessions.forget(self.me.get("id", ""))
         api = self.api
         if api and forget:
             run_async(api.auth.logout)

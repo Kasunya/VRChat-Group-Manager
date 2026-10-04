@@ -218,7 +218,7 @@ class LoginPage(QWidget):
             self.fail(tr("login.missing"))
             return
         self.set_busy(True, tr("login.busy"))
-        client = self.ctx.make_client()
+        client = self.ctx.make_client(self.ctx.sessions.device_cookies(u))  # gemerktes Gerät: kein 2FA-Code
         api = VRChatApi(client)
         save = self.save.isChecked()
 
