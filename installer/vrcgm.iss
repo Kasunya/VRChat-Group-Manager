@@ -1,6 +1,7 @@
 ﻿; Inno-Setup-Skript fuer den VRChat Group Manager.
 ; Wird von build.ps1 mit /DAppVersion=... /DSourceDir=... aufgerufen.
-; Installation ohne Adminrechte nach %LOCALAPPDATA%\Programs\VRChat Group Manager.
+; Installation ohne Adminrechte, standardmaessig nach %LOCALAPPDATA%\Programs\VRChat Group Manager.
+; Neuinstallation: Zielordner frei waehlbar. Ist schon eine Version installiert, wird sie an ihrem Ort aktualisiert.
 
 ; Zwei voneinander unabhaengige Kanaele: normal und Beta (/DBeta). Die Beta hat eigenen AppId,
 ; eigenen Ordner, eigene EXE, eigene Daten und eigenen Mutex – sie beruehrt die normale Version nie.
@@ -37,9 +38,13 @@ AppPublisher={#AppPublisher}
 VersionInfoVersion={#AppVersion}
 VersionInfoProductName={#AppName}
 VersionInfoCompany={#AppPublisher}
-DefaultDirName={localappdata}\Programs\{#AppName}
-DisableDirPage=yes
-UsePreviousAppDir=yes
+; Vorhandene Installation (Registry oder Standardordner) -> dort aktualisieren, sonst Ordner waehlen lassen
+DefaultDirName={code:DefaultInstallDir}
+DisableDirPage=no
+UsePreviousAppDir=no
+AppendDefaultDirName=yes
+DirExistsWarning=no
+DisableWelcomePage=no
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
@@ -80,9 +85,142 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
-Type: filesandordirs; Name: "{app}"
+; Nur eigene Reste entfernen – nie den ganzen (frei gewaehlten) Ordner
+Type: filesandordirs; Name: "{app}\_internal"
+Type: dirifempty; Name: "{app}"
 
 [Code]
+const
+  UninstKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#AppIdGuid}_is1';
+
+var
+  ExistingDir, ExistingVersion: String;
+
+{ Vorhandene Installation suchen: Uninstall-Eintrag (HKCU, dann HKLM), sonst Standardordner mit EXE }
+procedure FindExisting();
+var
+  Dir: String;
+begin
+  ExistingDir := '';
+  ExistingVersion := '';
+  if RegQueryStringValue(HKCU, UninstKey, 'Inno Setup: App Path', Dir) or
+     RegQueryStringValue(HKLM, UninstKey, 'Inno Setup: App Path', Dir) or
+     RegQueryStringValue(HKCU, UninstKey, 'InstallLocation', Dir) or
+     RegQueryStringValue(HKLM, UninstKey, 'InstallLocation', Dir) then
+  begin
+    Dir := RemoveBackslashUnlessRoot(Dir);
+    if FileExists(AddBackslash(Dir) + '{#AppExe}') then
+      ExistingDir := Dir;
+  end;
+  if ExistingDir = '' then
+  begin
+    Dir := ExpandConstant('{localappdata}\Programs\{#AppName}');
+    if FileExists(AddBackslash(Dir) + '{#AppExe}') then
+      ExistingDir := Dir;
+  end;
+  if ExistingDir <> '' then
+    if not (RegQueryStringValue(HKCU, UninstKey, 'DisplayVersion', ExistingVersion) or
+            RegQueryStringValue(HKLM, UninstKey, 'DisplayVersion', ExistingVersion)) then
+      ExistingVersion := 'unknown version';
+end;
+
+function InitializeSetup(): Boolean;
+begin
+  FindExisting();
+  Result := True;
+end;
+
+function DefaultInstallDir(Param: String): String;
+begin
+  if ExistingDir <> '' then
+    Result := ExistingDir
+  else
+    Result := ExpandConstant('{localappdata}\Programs\{#AppName}');
+end;
+
+{ Update: keine Ordnerwahl, es wird an Ort und Stelle aktualisiert }
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := (PageID = wpSelectDir) and (ExistingDir <> '');
+end;
+
+procedure InitializeWizard();
+begin
+  if ExistingDir <> '' then
+    WizardForm.WelcomeLabel2.Caption :=
+      'An installed version (' + ExistingVersion + ') was found in:' + #13#10 + ExistingDir + #13#10 + #13#10 +
+      'It will be updated to version {#AppVersion}. Your data and settings are kept.' + #13#10 + #13#10 +
+      'Close the program before continuing (Setup will also close it for you).'
+  else
+    WizardForm.WelcomeLabel2.Caption :=
+      'This will install {#AppName} {#AppVersion} on your computer.' + #13#10 + #13#10 +
+      'On the next page you can choose where to install it. No administrator rights are required.';
+end;
+
+function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo, MemoComponentsInfo,
+  MemoGroupInfo, MemoTasksInfo: String): String;
+begin
+  if ExistingDir <> '' then
+    Result := 'Update: ' + ExistingVersion + ' -> {#AppVersion}' + NewLine + NewLine
+  else
+    Result := 'New installation: {#AppVersion}' + NewLine + NewLine;
+  Result := Result + MemoDirInfo;
+  if MemoTasksInfo <> '' then
+    Result := Result + NewLine + NewLine + MemoTasksInfo;
+end;
+
+{ Ordner enthaelt fremde Dateien? }
+function HasOtherFiles(Dir: String): Boolean;
+var
+  FindRec: TFindRec;
+begin
+  Result := False;
+  if FindFirst(AddBackslash(Dir) + '*', FindRec) then
+  try
+    repeat
+      if (FindRec.Name <> '.') and (FindRec.Name <> '..') then
+        Result := True;
+    until Result or not FindNext(FindRec);
+  finally
+    FindClose(FindRec);
+  end;
+end;
+
+{ Zielordner pruefen: kein Laufwerksstamm, fremde Ordner nur nach Rueckfrage, Schreibrechte vorhanden }
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  Dir, Probe: String;
+begin
+  Result := True;
+  if CurPageID <> wpSelectDir then
+    exit;
+  Dir := RemoveBackslashUnlessRoot(WizardDirValue());
+  if Length(Dir) <= 3 then
+  begin
+    MsgBox('Please choose a folder, not the root of a drive (for example D:\Programs\{#AppName}).', mbError, MB_OK);
+    Result := False;
+    exit;
+  end;
+  if DirExists(Dir) and not FileExists(AddBackslash(Dir) + '{#AppExe}') and HasOtherFiles(Dir) then
+    if MsgBox('This folder already contains other files:' + #13#10 + Dir + #13#10 + #13#10 +
+              'An empty folder or a new subfolder is recommended. Install here anyway?',
+              mbConfirmation, MB_YESNO or MB_DEFBUTTON2) <> IDYES then
+    begin
+      Result := False;
+      exit;
+    end;
+  { Schreibrechte pruefen (ohne Adminrechte z. B. nicht in "C:\Program Files") }
+  Probe := AddBackslash(Dir) + '~vrcgm-write-test.tmp';
+  if not (ForceDirectories(Dir) and SaveStringToFile(Probe, 'x', False)) then
+  begin
+    MsgBox('Setup cannot write to this folder without administrator rights:' + #13#10 + Dir + #13#10 + #13#10 +
+           'Please choose a folder in your user profile or on another drive.', mbError, MB_OK);
+    Result := False;
+    exit;
+  end;
+  DeleteFile(Probe);
+end;
+
 function AppRunning(): Boolean;
 begin
   Result := CheckForMutexes('{#AppMutexName}');

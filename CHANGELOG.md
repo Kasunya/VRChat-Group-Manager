@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.2 – 2026-10-05 (nur Beta)
+
+### Geändert
+- **Installer erkennt vorhandene Installationen** (über den Windows-Uninstall-Eintrag, notfalls am Standardordner)
+  und aktualisiert sie an ihrem Ort – mit Hinweis „Version X gefunden in …, wird auf Y aktualisiert“.
+- **Installationsordner frei wählbar** bei Neuinstallation (weiterhin ohne Adminrechte). Der Installer lehnt
+  Laufwerks-Stammordner und nicht beschreibbare Ordner ab und fragt nach, wenn der Ordner schon fremde Dateien enthält.
+- Deinstallation entfernt nur noch die eigenen Dateien, nie den ganzen gewählten Ordner.
+
 ## 1.1.1 – 2026-10-05 (nur Beta)
 
 ### Neu
