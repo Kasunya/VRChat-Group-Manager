@@ -22,12 +22,16 @@ PRESETS: dict[str, dict] = {
         "bg": "#101014", "sidebar": "#15151b", "panel": "#1a1a21", "panel_alt": "#20202a", "hover": "#262631",
         "border": "#2b2b36", "text": "#e9e9f0", "text_muted": "#8d8d9c", "accent": "#7c4dff",
         "accent_text": "#ffffff", "danger": "#e5484d", "warning": "#f5a524", "success": "#30a46c",
-        "info": "#3e9bf5", "input_bg": "#14141a"},
+        "info": "#3e9bf5", "input_bg": "#14141a",
+        # Vertrauensstufen wie in VRCX (andere Themes erben diese Farben)
+        "trust_trusted": "#8143e6", "trust_known": "#ff7b42", "trust_user": "#2bcf5c", "trust_new": "#1778ff",
+        "trust_visitor": "#cccccc"},
     "Hell": {
         "bg": "#f4f5f8", "sidebar": "#ffffff", "panel": "#ffffff", "panel_alt": "#f0f1f5", "hover": "#e9eaf0",
         "border": "#dfe1e8", "text": "#1b1c22", "text_muted": "#6b6e7b", "accent": "#6d3cf0",
         "accent_text": "#ffffff", "danger": "#d93036", "warning": "#c27803", "success": "#1f8a54",
-        "info": "#1f74d1", "input_bg": "#ffffff"},
+        "info": "#1f74d1", "input_bg": "#ffffff",
+        "trust_user": "#1f9d48", "trust_visitor": "#8a8a8a"},
     "AMOLED-Schwarz": {
         "bg": "#000000", "sidebar": "#000000", "panel": "#0b0b0d", "panel_alt": "#111114", "hover": "#18181c",
         "border": "#1e1e23", "text": "#f2f2f5", "text_muted": "#85858f", "accent": "#8b5cf6",

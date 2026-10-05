@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.1 – 2026-10-05 (nur Beta)
+
+### Neu
+- **Spielerliste** (wie „Player List“ in VRCX): Welt-Kopf mit Vorschaubild, Autor, Instanztyp, Region, Instanz-Nr.,
+  Plattformen, Spielerzahl und Zeit in der Instanz, Beschreibung, Kapazität, Erstellt/Aktualisiert, Besuche.
+  Tabelle mit Profilbild, Timer (Zeit seit Beitritt), Anzeigename und Rang in Vertrauensfarben, Status, Merkmale
+  (Du, Gruppenmitglied, Freund, VRC+), Plattform, Sprachen, Bio-Links und eigener Notiz; sortier- und durchsuchbar.
+  Doppelklick öffnet das Moderationspanel, Rechtsklick Profil, Website, Bio-Links und Kopieren.
+
 ## 1.1.0 – 2026-10-04 (nur Beta)
 
 ### Neu

@@ -27,6 +27,7 @@ from .pages.massban import MassBanPage
 from .pages.members import MembersPage
 from .pages.moderation import ModerationPage
 from .pages.overview import OverviewPage
+from .pages.players import PlayersPage
 from .pages.posts import PostsPage
 from .pages.profile import ProfilePage
 from .pages.roles import RolesPage
@@ -38,7 +39,7 @@ from .widgets import ImageView, Skeleton, ToastHost, hbox, label, vbox
 log = logging.getLogger(__name__)
 
 NAV = [("overview", "nav.overview", "house"), ("dashboard", "nav.dashboard", "layout-dashboard"), ("members", "nav.members", "users"),
-       ("instances", "nav.instances", "globe"), ("moderation", "nav.moderation", "gavel"),
+       ("instances", "nav.instances", "globe"), ("players", "nav.players", "user-check"), ("moderation", "nav.moderation", "gavel"),
        ("bans", "nav.bans", "ban"), ("requests", "nav.requests", "inbox"), ("invites", "nav.invites", "mail"),
        ("roles", "nav.roles", "shield"), ("posts", "nav.posts", "megaphone"), ("events", "nav.events", "calendar"),
        ("audit", "nav.audit", "scroll-text"),
@@ -60,7 +61,7 @@ class Shell(QWidget):
         self.stack = FadeStack()
         self.stack.setObjectName("Content")
         self.pages = {}
-        for cls in (OverviewPage, DashboardPage, MembersPage, InstancesPage, ModerationPage, BansPage, RequestsPage,
+        for cls in (OverviewPage, DashboardPage, MembersPage, InstancesPage, PlayersPage, ModerationPage, BansPage, RequestsPage,
                     InvitesPage, RolesPage, PostsPage, EventsPage, AuditPage, MassBanPage, GroupSettingsPage, SettingsPage, ProfilePage):
             page = cls(ctx)
             self.pages[page.key] = page

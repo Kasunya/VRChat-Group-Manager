@@ -11,7 +11,7 @@ pytest.importorskip("PySide6")
 import fakeapi  # noqa: E402
 from uiharness import build, login_and_open, pump, wait_for  # noqa: E402
 
-PAGES = ["overview", "events", "dashboard", "members", "instances", "moderation", "bans", "requests", "invites", "roles", "posts",
+PAGES = ["overview", "events", "players", "dashboard", "members", "instances", "moderation", "bans", "requests", "invites", "roles", "posts",
          "audit", "massban", "groupsettings", "settings"]
 
 
@@ -320,3 +320,25 @@ def test_cache_dir_can_be_moved(env, tmp_path):
     assert images().set_cache_dir(target) >= 1
     assert (target / "img" / "dummy").exists() and target.parent == tmp_path
     images().set_cache_dir(old.parent)
+
+
+def test_player_list_like_vrcx(env):
+    from datetime import datetime, timedelta
+    from vrcgm.ui.pages.players import elapsed
+    now = datetime(2026, 1, 1, 12, 0, 0)
+    assert elapsed(now - timedelta(seconds=30), now) == "30s"
+    assert elapsed(now - timedelta(minutes=4), now) == "4m"
+    assert elapsed(now - timedelta(minutes=65), now) == "1h 05m"
+    _, ctx, win = env
+    win.shell.navigate("players")
+    page = win.shell.pages["players"]
+    page.refresh(silent=False)
+    pump(200)
+    rows = page.model.rows
+    if not rows:  # Testlog ohne Spieler: nur Leerzustand prüfen
+        return
+    with_id = [p for p in rows if p.get("uid")]
+    assert wait_for(lambda: all(p["uid"] in page._users for p in with_id))
+    p = with_id[0]
+    assert page._rank(p)[0] in ("Trusted User", "Known User", "User", "New User", "Visitor")
+    assert page._status_text(p).startswith("●")

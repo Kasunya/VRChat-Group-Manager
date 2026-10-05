@@ -1,6 +1,6 @@
 [project]
 name = "vrcgm"
-version = "1.1.0"
+version = "1.1.1"
 description = "VRChat Group Manager - Gruppenverwaltung und Instanz-Moderation"
 requires-python = ">=3.12"
 authors = [{ name = "Kasuna" }]
