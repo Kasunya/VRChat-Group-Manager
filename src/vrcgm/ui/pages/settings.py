@@ -26,6 +26,9 @@ def open_folder(path: Path) -> None:
     QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
 
+FONT_SIZES = (("small", 12), ("normal", 13), ("large", 15), ("xlarge", 17))
+
+
 class SettingsPage(Page):
     key = "settings"
     needs_group = False
@@ -92,34 +95,35 @@ class SettingsPage(Page):
         colors = SectionCard(tr("set.colors"))
         colors.body.addWidget(label(tr("set.colors_hint"), muted=True, wrap=True))
         grid = QGridLayout()
-        grid.setHorizontalSpacing(24)
+        grid.setHorizontalSpacing(12)
         grid.setVerticalSpacing(10)
         self.color_buttons: dict[str, ColorButton] = {}
+        # Spalten: Name | Farbe | Abstand | Name | Farbe | Abstand | Name | Farbe | Rest
         for i, tok in enumerate(EDITABLE_TOKENS):
             btn = ColorButton(t.hex(tok), tr("token." + tok))
             btn.color_changed.connect(lambda c, k=tok: theme().set_token(k, c))
             self.color_buttons[tok] = btn
-            grid.addWidget(label(tr("token." + tok)), i // 3, (i % 3) * 2)
-            grid.addWidget(btn, i // 3, (i % 3) * 2 + 1)
+            col = (i % 3) * 3
+            grid.addWidget(label(tr("token." + tok)), i // 3, col)
+            grid.addWidget(btn, i // 3, col + 1)
+        grid.setColumnMinimumWidth(2, 36)
+        grid.setColumnMinimumWidth(5, 36)
+        grid.setColumnStretch(8, 1)
         colors.body.addLayout(grid)
         lay.addWidget(colors)
 
         layout = SectionCard(tr("set.layout"))
-        self.font_size = QSpinBox()
-        self.font_size.setRange(10, 20)
-        self.font_size.setSuffix(" px")
-        self.font_size.valueChanged.connect(lambda v: v != theme().font_size and theme().set_token("font_size", v))
-        self.radius = QSpinBox()
-        self.radius.setRange(0, 20)
-        self.radius.setSuffix(" px")
-        self.radius.valueChanged.connect(lambda v: v != theme().radius and theme().set_token("radius", v))
+        self.font_size = QComboBox()
+        self.font_size.setMinimumWidth(200)
+        for key, px in FONT_SIZES:
+            self.font_size.addItem(f"{tr('set.font.' + key)}  ({px} px)", px)
+        self.font_size.currentIndexChanged.connect(self._font_size_changed)
         self.anim = QCheckBox(tr("set.animations"))
         self.anim.setChecked(bool(self.ctx.settings.get("animations")))
         self.anim.toggled.connect(lambda on: self.ctx.settings.set("animations", on))
         self.reduce_note = label(tr("set.reduce_motion"), muted=True, wrap=True)
         self.reduce_note.setVisible(anim.system_reduce_motion())
-        layout.body.addLayout(hbox(label(tr("set.font_size")), self.font_size, 24, label(tr("set.radius")),
-                                   self.radius, "stretch"))
+        layout.body.addLayout(hbox(label(tr("set.font_size")), self.font_size, "stretch"))
         layout.body.addWidget(self.anim)
         layout.body.addWidget(self.reduce_note)
         lay.addWidget(layout)
@@ -144,10 +148,18 @@ class SettingsPage(Page):
         self.delete_theme.setEnabled(t.preset_name not in PRESETS)
         for tok, btn in self.color_buttons.items():
             btn.set_color(t.hex(tok))
-        for spin, val in ((self.font_size, t.font_size), (self.radius, t.radius)):
-            spin.blockSignals(True)
-            spin.setValue(val)
-            spin.blockSignals(False)
+        self.font_size.blockSignals(True)
+        idx = self.font_size.findData(t.font_size)
+        if idx < 0:  # früher frei gewählte Größe weiter anzeigen
+            self.font_size.addItem(f"{t.font_size} px", t.font_size)
+            idx = self.font_size.count() - 1
+        self.font_size.setCurrentIndex(idx)
+        self.font_size.blockSignals(False)
+
+    def _font_size_changed(self) -> None:
+        px = self.font_size.currentData()
+        if px and px != theme().font_size:
+            theme().set_token("font_size", px)
 
     def _preset_changed(self) -> None:
         name = self.preset.currentData()

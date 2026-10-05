@@ -173,7 +173,8 @@ class ThemeManager(QObject):
             name = DEFAULT_PRESET
         base = {**PRESETS[DEFAULT_PRESET], **DEFAULT_LAYOUT, **presets[name]}
         self.preset_name = name
-        self.tokens = {**base, **{k: v for k, v in overrides.items() if k in base}}
+        # Eckenradius ist nicht mehr einstellbar: immer der Standardwert
+        self.tokens = {**base, **{k: v for k, v in overrides.items() if k in base and k != "radius"}}
 
     def set_preset(self, name: str) -> None:
         if self.settings:

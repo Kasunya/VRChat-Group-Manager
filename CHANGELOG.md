@@ -8,6 +8,9 @@
 - **Installationsordner frei wählbar** bei Neuinstallation (weiterhin ohne Adminrechte). Der Installer lehnt
   Laufwerks-Stammordner und nicht beschreibbare Ordner ab und fragt nach, wenn der Ordner schon fremde Dateien enthält.
 - Deinstallation entfernt nur noch die eigenen Dateien, nie den ganzen gewählten Ordner.
+- Einstellungen → Darstellung: Schriftgröße als feste Stufen (Klein, Normal, Groß, Sehr groß); Eckenradius
+  entfernt (immer Standard); Farbfelder stehen direkt neben ihren Namen; Theme heißt nur noch „Dunkel“.
+- Spielerliste: Untertitel ohne „wie in VRCX“.
 
 ## 1.1.1 – 2026-10-05 (nur Beta)
 
