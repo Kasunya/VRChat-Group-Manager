@@ -248,6 +248,20 @@ if ($Beta) {
     $Result = $Zip
 }
 
+# ---------------------------------------------------------------- Alte Versionen wegräumen
+# Ältere Installer/ZIPs nach "Old Versions" verschieben – oben liegt immer nur die aktuelle Version.
+$OldDir = Join-Path $DistDir 'Old Versions'
+$keep = @((Split-Path -Leaf $Setup))
+if ($Beta) { $keep += (Split-Path -Leaf $Zip) }
+$old = Get-ChildItem -LiteralPath $DistDir -File | Where-Object {
+    ($_.Name -like '*-Setup-*.exe' -or $_.Name -like '*.zip') -and ($keep -notcontains $_.Name)
+}
+if ($old) {
+    New-Item -ItemType Directory -Force $OldDir | Out-Null
+    foreach ($f in $old) { Move-Item -LiteralPath $f.FullName -Destination (Join-Path $OldDir $f.Name) -Force }
+    Info ("{0} alte Version(en) nach 'Old Versions' verschoben" -f @($old).Count)
+}
+
 # ---------------------------------------------------------------- 7. Ergebnis
 Step 7 'Fertig'
 $size = '{0:N1} MB' -f ((Get-Item $Result).Length / 1MB)
