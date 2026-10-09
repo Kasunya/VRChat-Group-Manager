@@ -344,17 +344,18 @@ def test_player_list_like_vrcx(env):
     assert page._status_text(p).startswith("●")
 
 
-def test_2fa_prefers_authenticator_and_switches(env):
+def test_2fa_prefers_email_then_authenticator(env):
     from vrcgm.api import VRChatApi
     from vrcgm.ui.pages.login import TwoFADialog
     _, ctx, win = env
     api = VRChatApi(ctx.make_client())
     dlg = TwoFADialog(win, ctx, api, ["emailOtp", "otp", "totp"], resend=lambda: None)
-    assert dlg.kind == "totp" and dlg.kinds == ["totp", "emailOtp", "otp"]
-    assert not dlg.resend.isVisibleTo(dlg)
+    assert dlg.kind == "emailOtp" and dlg.kinds == ["emailOtp", "totp", "otp"]
+    assert dlg.resend.isVisibleTo(dlg)
     dlg._next_kind()
-    assert dlg.kind == "emailOtp" and dlg.resend.isVisibleTo(dlg)
-    dlg._next_kind()
-    dlg._next_kind()
-    assert dlg.kind == "totp"
+    assert dlg.kind == "totp" and not dlg.resend.isVisibleTo(dlg)
+    dlg.reject()
+    # ohne E-Mail-Code: direkt die Authenticator-App
+    dlg = TwoFADialog(win, ctx, api, ["otp", "totp"])
+    assert dlg.kind == "totp" and dlg.kinds == ["totp", "otp"]
     dlg.reject()

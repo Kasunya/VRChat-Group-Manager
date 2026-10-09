@@ -15,15 +15,15 @@ from ..widgets import (Button, Card, Chip, Dialog, IconButton, ImageView, clear_
 log = logging.getLogger(__name__)
 
 
-# Authenticator-App (Authy, Google Authenticator …) zuerst, dann E-Mail, zuletzt Wiederherstellungscode
-TWOFA_ORDER = ("totp", "emailOtp", "otp")
+# E-Mail-Code zuerst; ist er nicht verfügbar, die Authenticator-App (Authy …), zuletzt Wiederherstellungscode
+TWOFA_ORDER = ("emailOtp", "totp", "otp")
 
 
 class TwoFADialog(Dialog):
     def __init__(self, parent, ctx, api: VRChatApi, kinds: list[str], resend=None):
         super().__init__(parent, tr("2fa.title"), 400)
         self.ctx, self.api = ctx, api
-        self.kinds = [k for k in TWOFA_ORDER if k in kinds] + [k for k in kinds if k not in TWOFA_ORDER] or ["totp"]
+        self.kinds = [k for k in TWOFA_ORDER if k in kinds] + [k for k in kinds if k not in TWOFA_ORDER] or ["emailOtp"]
         self.kind = self.kinds[0]
         self.resend_fn = resend  # erneut anmelden -> VRChat schickt eine neue E-Mail
         self.info = label("", wrap=True, muted=True)
