@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QCheckBox, QDialog, QLineEdit, QWidget
 
 from ...api import ApiError, InvalidCredentials, SessionExpired, VRChatApi
@@ -15,12 +15,17 @@ from ..widgets import (Button, Card, Chip, Dialog, IconButton, ImageView, clear_
 log = logging.getLogger(__name__)
 
 
+# Authenticator-App (Authy, Google Authenticator …) zuerst, dann E-Mail, zuletzt Wiederherstellungscode
+TWOFA_ORDER = ("totp", "emailOtp", "otp")
+
+
 class TwoFADialog(Dialog):
-    def __init__(self, parent, ctx, api: VRChatApi, kinds: list[str]):
+    def __init__(self, parent, ctx, api: VRChatApi, kinds: list[str], resend=None):
         super().__init__(parent, tr("2fa.title"), 400)
         self.ctx, self.api = ctx, api
-        self.kinds = kinds
-        self.kind = "emailOtp" if "emailOtp" in kinds else "totp" if "totp" in kinds else kinds[0]
+        self.kinds = [k for k in TWOFA_ORDER if k in kinds] + [k for k in kinds if k not in TWOFA_ORDER] or ["totp"]
+        self.kind = self.kinds[0]
+        self.resend_fn = resend  # erneut anmelden -> VRChat schickt eine neue E-Mail
         self.info = label("", wrap=True, muted=True)
         self.body.addWidget(self.info)
         self.code = QLineEdit()
@@ -33,10 +38,12 @@ class TwoFADialog(Dialog):
         self.code.setFont(f)
         self.code.setFixedHeight(48)
         self.body.addWidget(self.code)
-        self.recovery = QCheckBox(tr("2fa.use_recovery"))
-        self.recovery.setVisible("otp" in kinds)
-        self.recovery.toggled.connect(self._toggle_recovery)
-        self.body.addWidget(self.recovery)
+        # andere Methode wählen (Authenticator / E-Mail / Wiederherstellungscode), E-Mail-Code neu anfordern
+        self.switch = Button("", "", "ghost", small=True)
+        self.switch.clicked.connect(self._next_kind)
+        self.resend = Button(tr("2fa.resend"), "mail", "ghost", small=True)
+        self.resend.clicked.connect(self._resend)
+        self.body.addLayout(hbox(self.switch, self.resend, "stretch", spacing=6))
         self.msg = label("", wrap=True, error=True)
         self.body.addWidget(self.msg)
         self.add_button(tr("common.cancel"))
@@ -46,12 +53,43 @@ class TwoFADialog(Dialog):
         self.code.returnPressed.connect(self.submit)
         self._update_text()
 
-    def _toggle_recovery(self, on: bool):
-        self.kind = "otp" if on else ("totp" if "totp" in self.kinds else self.kinds[0])
+    def _next_kind(self):
+        self.kind = self.kinds[(self.kinds.index(self.kind) + 1) % len(self.kinds)]
+        self.msg.setText("")
+        self.code.clear()
         self._update_text()
+        self.code.setFocus()
 
     def _update_text(self):
-        self.info.setText(tr({"emailOtp": "2fa.email", "totp": "2fa.totp", "otp": "2fa.otp"}[self.kind]))
+        self.info.setText(tr({"emailOtp": "2fa.email", "totp": "2fa.totp", "otp": "2fa.otp"}.get(self.kind, "2fa.totp")))
+        nxt = self.kinds[(self.kinds.index(self.kind) + 1) % len(self.kinds)]
+        self.switch.setText(tr("2fa.use", m=tr("2fa.m." + nxt)) if nxt in TWOFA_ORDER else nxt)
+        self.switch.setVisible(len(self.kinds) > 1)
+        self.resend.setVisible(self.kind == "emailOtp" and self.resend_fn is not None)
+
+    def _resend_ready(self):
+        try:
+            self.resend.setEnabled(True)
+        except RuntimeError:  # Dialog schon geschlossen
+            pass
+
+    def _resend(self):
+        if not self.resend_fn:
+            return
+        self.resend.setEnabled(False)
+
+        def done(_res):
+            self.msg.setProperty("error", False)
+            self.msg.style().unpolish(self.msg)
+            self.msg.style().polish(self.msg)
+            self.msg.setText(tr("2fa.resent"))
+            QTimer.singleShot(30000, self._resend_ready)  # nicht im Sekundentakt anfordern
+
+        def fail(exc):
+            self.resend.setEnabled(True)
+            self.msg.setText(str(exc))
+            return True
+        self.ctx.run(self.resend_fn, done, fail, owner=self)
 
     def submit(self):
         code = self.code.text().strip().replace(" ", "").replace("-", "")
@@ -233,7 +271,7 @@ class LoginPage(QWidget):
             if res.needs_2fa:
                 log.info("Login: 2FA required (%s)", ", ".join(res.two_factor))
                 self.set_busy(False, "")
-                dlg = TwoFADialog(self.window(), self.ctx, api, res.two_factor)
+                dlg = TwoFADialog(self.window(), self.ctx, api, res.two_factor, resend=lambda: api.auth.login(u, p))
                 if dlg.exec() == QDialog.Accepted:
                     self.finish(client, dlg.user, save, creds)
                 else:

@@ -342,3 +342,19 @@ def test_player_list_like_vrcx(env):
     p = with_id[0]
     assert page._rank(p)[0] in ("Trusted User", "Known User", "User", "New User", "Visitor")
     assert page._status_text(p).startswith("●")
+
+
+def test_2fa_prefers_authenticator_and_switches(env):
+    from vrcgm.api import VRChatApi
+    from vrcgm.ui.pages.login import TwoFADialog
+    _, ctx, win = env
+    api = VRChatApi(ctx.make_client())
+    dlg = TwoFADialog(win, ctx, api, ["emailOtp", "otp", "totp"], resend=lambda: None)
+    assert dlg.kind == "totp" and dlg.kinds == ["totp", "emailOtp", "otp"]
+    assert not dlg.resend.isVisibleTo(dlg)
+    dlg._next_kind()
+    assert dlg.kind == "emailOtp" and dlg.resend.isVisibleTo(dlg)
+    dlg._next_kind()
+    dlg._next_kind()
+    assert dlg.kind == "totp"
+    dlg.reject()

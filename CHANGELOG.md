@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.3 – 2026-10-09 (nur Beta)
+
+### Geändert
+- **2FA mit Authenticator-Apps** (Authy, Google Authenticator …): Bietet VRChat mehrere Methoden an, wird zuerst
+  der Code aus der Authenticator-App abgefragt, dann E-Mail, zuletzt Wiederherstellungscode. Mit
+  „Stattdessen: …“ lässt sich die Methode wechseln; beim E-Mail-Code gibt es „Code erneut senden“
+  (höchstens alle 30 Sekunden). Wie im VRChat Instance Log Bot.
+
 ## 1.1.2 – 2026-10-05 (nur Beta)
 
 ### Geändert
