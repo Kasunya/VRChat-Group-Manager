@@ -276,8 +276,13 @@ if ($Publish) {
     }
     if (-not $gh) { Fail 'GitHub CLI (gh) nicht gefunden. Installieren: winget install GitHub.cli – danach: gh auth login' }
     $ghExe = if ($gh.Source) { $gh.Source } else { $gh.FullName }
-    & $ghExe auth status *> $null
-    if ($LASTEXITCODE -ne 0) { Fail 'Nicht bei GitHub angemeldet. Bitte einmal ausführen: gh auth login' }
+    # Nur Prüfungen: Fehlerausgabe von gh darf hier nicht abbrechen (PowerShell 5.1 + ErrorAction Stop)
+    function Test-Gh([string[]]$ghArgs) {
+        $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        try { & $ghExe @ghArgs *> $null; return ($LASTEXITCODE -eq 0) } catch { return $false }
+        finally { $ErrorActionPreference = $prev }
+    }
+    if (-not (Test-Gh @('auth', 'status'))) { Fail 'Nicht bei GitHub angemeldet. Bitte einmal ausführen: gh auth login' }
     $git = Get-Command git.exe -ErrorAction SilentlyContinue
     if (-not $git) { $git = Get-Item -LiteralPath (Join-Path $env:ProgramFiles 'Git\cmd\git.exe') }
     $gitExe = if ($git.Source) { $git.Source } else { $git.FullName }
@@ -294,8 +299,7 @@ if ($Publish) {
 
     $tag = if ($Beta) { "v$Version-beta" } else { "v$Version" }
     $title = if ($Beta) { "VRChat Group Manager Beta $Version" } else { "VRChat Group Manager $Version" }
-    & $ghExe release view $tag *> $null
-    if ($LASTEXITCODE -eq 0) {
+    if (Test-Gh @('release', 'view', $tag)) {
         Invoke-Checked $ghExe @('release', 'upload', $tag, $Setup, '--clobber') 'gh release upload'
     } else {
         $relArgs = @('release', 'create', $tag, $Setup, '--title', $title, '--notes-file', $notesFile)
