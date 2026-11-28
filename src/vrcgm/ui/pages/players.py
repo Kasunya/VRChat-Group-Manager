@@ -97,7 +97,7 @@ class PlayersPage(Page):
         self.timer.timeout.connect(self._tick)
         self.timer.start(1000)
         self._ticks = 0
-        ctx.members_changed.connect(lambda: self.model.layoutChanged.emit())
+        ctx.members_changed.connect(lambda: self.model.refresh())
 
     # ---------------------------------------------------------------- Werte
     def _u(self, p: dict) -> dict:
@@ -152,7 +152,7 @@ class PlayersPage(Page):
             self._seen = w.version
             self.render()
         elif self._ticks % 5 == 0:
-            self.model.layoutChanged.emit()  # Timer-Spalte weiterzählen
+            self.model.refresh()  # Timer-Spalte weiterzählen
 
     def on_show(self, arg=None) -> None:
         self._seen = -1
@@ -262,7 +262,7 @@ class PlayersPage(Page):
             self._fresh.add(uid)
             if u:
                 self._users[uid] = u
-            self.model.layoutChanged.emit()
+            self.model.refresh()
 
         def done(_):
             self._pending.difference_update(todo)

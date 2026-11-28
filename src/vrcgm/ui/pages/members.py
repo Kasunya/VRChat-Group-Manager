@@ -120,7 +120,7 @@ class MembersPage(Page):
 
     def _roles_changed(self) -> None:
         self._fill_roles()
-        self.model.layoutChanged.emit()
+        self.model.refresh()
 
     def refresh(self, silent: bool = True) -> None:
         if self.loading:

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.4 – 2026-11-28 (nur Beta)
+
+### Behoben
+- **Absturz (Zugriffsverletzung in Qt)**, vor allem auf Spielerliste, Instanzen, Bans/Listen, Mitgliedern und
+  Massen-Ban: Tabellen meldeten Inhaltsänderungen als „Layout geändert“ ohne Vorankündigung. Der Sortier-/Filter-
+  Proxy verlor dadurch seine Zeilenzuordnung und griff beim Malen oder bei Mausbewegungen auf freigegebenen Speicher
+  zu. Änderungen werden jetzt korrekt als Datenänderung gemeldet; ein Stresstest prüft das in einem eigenen Prozess.
+
 ## 1.1.3 – 2026-10-09 (nur Beta)
 
 ### Geändert

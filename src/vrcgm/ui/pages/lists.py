@@ -206,7 +206,7 @@ class BansPage(_ListPage):
         self.ctx.db.set_ban_note(self.ctx.group_id, uid, name, text)
         self.ctx.record("ban_reason", uid, name, text, tr("source.bans"))
         self.notes = self.ctx.db.ban_notes(self.ctx.group_id)
-        self.model.layoutChanged.emit()
+        self.model.refresh()
 
     def ban_user(self) -> None:
         def go(user):

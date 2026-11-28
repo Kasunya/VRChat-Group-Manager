@@ -54,6 +54,14 @@ class RecordModel(QAbstractTableModel):
         self.rows.extend(rows)
         self.endInsertRows()
 
+    def refresh(self) -> None:
+        """Inhalte der Zeilen haben sich geändert (nicht ihre Anzahl/Reihenfolge).
+
+        Nie ``layoutChanged`` ohne ``layoutAboutToBeChanged`` senden: Der Sortier-/Filter-Proxy greift dann auf
+        ungültige Zeilen zu -> Zugriffsverletzung (Absturz) beim Malen oder bei Mausbewegungen."""
+        if self.rows:
+            self.dataChanged.emit(self.index(0, 0), self.index(len(self.rows) - 1, len(self.cols) - 1))
+
     def row(self, i: int) -> dict:
         return self.rows[i]
 

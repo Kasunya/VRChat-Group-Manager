@@ -109,7 +109,7 @@ class InstancesPage(Page):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
         self.timer.start(1000)
-        ctx.members_changed.connect(lambda: self.players_model.layoutChanged.emit())
+        ctx.members_changed.connect(lambda: self.players_model.refresh())
 
     # ---------------------------------------------------------------- LOCAL
     def _player_group(self, p: dict) -> str:

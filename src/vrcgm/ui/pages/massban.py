@@ -172,7 +172,7 @@ class MassBanPage(Page):
             self.progress.setVisible(False)
             self.update_buttons()
         self.ctx.run(work, done, failed, owner=self, progress=lambda v: (self.progress.setValue(v),
-                                                                          self.model.layoutChanged.emit()))
+                                                                          self.model.refresh()))
 
     def remove_selected(self) -> None:
         sel = self.table.selected_rows()
@@ -194,7 +194,7 @@ class MassBanPage(Page):
                 ok += 1
             else:
                 r.update(status="denied", msg=chk.reason)
-        self.model.layoutChanged.emit()
+        self.model.refresh()
         self.update_buttons()
         self.ctx.toast(tr("massban.dry_done", ok=ok, total=len(ready)), "info")
 
@@ -238,7 +238,7 @@ class MassBanPage(Page):
                 if ok and reason:
                     self.ctx.db.set_ban_note(self.ctx.group_id, row["uid"], row["name"], reason)
                 self.progress.setValue(self.progress.value() + 1)
-                self.model.layoutChanged.emit()
+                self.model.refresh()
                 QTimer.singleShot(delay if queue else 0, step)
             self.ctx.perform("group_ban", row["uid"], row["name"], reason=reason, source=tr("source.massban"),
                              on_done=done, owner=self, quiet=True)

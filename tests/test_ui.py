@@ -359,3 +359,20 @@ def test_2fa_prefers_email_then_authenticator(env):
     dlg = TwoFADialog(win, ctx, api, ["otp", "totp"])
     assert dlg.kind == "totp" and dlg.kinds == ["totp", "otp"]
     dlg.reject()
+
+
+def test_table_refresh_does_not_crash():
+    """Regression: layoutChanged ohne layoutAboutToBeChanged zerstörte die Proxy-Zuordnung -> Zugriffsverletzung
+    (Abstürze 1.1.1/1.1.2 beim Mausbewegen bzw. während Hintergrund-Ladevorgängen). Eigener Prozess."""
+    import subprocess
+    import sys
+    script = Path(__file__).parent / "data" / "table_refresh_stress.py"
+    res = subprocess.run([sys.executable, str(script)], capture_output=True, text=True, timeout=120)
+    assert res.returncode == 0 and "survived" in res.stdout, res.stderr[-2000:]
+
+
+def test_no_raw_layout_changed_emits():
+    root = Path(__file__).parents[1] / "src" / "vrcgm" / "ui"
+    bad = [f"{f.name}:{i}" for f in root.rglob("*.py") for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1)
+           if "layoutChanged.emit(" in line]
+    assert bad == []
