@@ -181,6 +181,9 @@ class MainWindow(QMainWindow):
                 pass
         self.toasts = ToastHost(self)
         ctx.toast = self.toasts.show
+        from .update import UpdateManager
+        self.updates = UpdateManager(ctx, self)
+        self.updates.start()
         self.stack = FadeStack()
         self.stack.setObjectName("Root")
         self.setCentralWidget(self.stack)
@@ -313,5 +316,9 @@ class MainWindow(QMainWindow):
         except Exception:  # noqa: BLE001
             log.exception("Error while closing")
         self.ctx.watcher.stop()
+        try:
+            self.updates.install_on_exit()  # geladenes Update beim Beenden still installieren
+        except Exception:  # noqa: BLE001
+            log.exception("Update on exit failed")
         super().closeEvent(e)
         QApplication.quit()  # offene Moderationspanels schließen mit (auch beim Beenden durch den Installer)

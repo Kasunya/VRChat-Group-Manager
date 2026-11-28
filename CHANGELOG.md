@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.5 – 2026-11-28 (nur Beta)
+
+### Neu
+- **Automatische Updates über GitHub:** Die App sucht beim Start und alle 6 Stunden nach einer neuen Version
+  (GitHub Releases, ohne Anmeldung), lädt sie im Hintergrund, prüft Größe und SHA-256-Prüfsumme und zeigt dann
+  „Update verfügbar“ mit den Änderungen. „Jetzt installieren & neu starten“ aktualisiert sofort; bei „Später“
+  wird das Update beim nächsten Beenden still installiert. Die normale Version nimmt nur normale Releases,
+  die Beta auch Vorabversionen – jede nur ihren eigenen Installer.
+- Einstellungen → Über → Updates: automatische Suche an/aus, „Jetzt nach Updates suchen“, Release-Seite.
+- `build.ps1 -Publish`: veröffentlicht nach dem Build auf GitHub (Code pushen, Release mit Installer und
+  Änderungen aus dem CHANGELOG; Beta als Vorabversion).
+
 ## 1.1.4 – 2026-11-28 (nur Beta)
 
 ### Behoben

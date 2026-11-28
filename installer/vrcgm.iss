@@ -83,6 +83,8 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; Automatisches Update aus der App: still installieren und danach neu starten
+Filename: "{app}\{#AppExe}"; Flags: nowait; Check: LaunchAfterUpdate
 
 [UninstallDelete]
 ; Nur eigene Reste entfernen – nie den ganzen (frei gewaehlten) Ordner
@@ -219,6 +221,12 @@ begin
     exit;
   end;
   DeleteFile(Probe);
+end;
+
+{ Aufruf aus dem App-Updater: /SILENT /LAUNCH=1 -> App nach der Installation wieder starten }
+function LaunchAfterUpdate(): Boolean;
+begin
+  Result := WizardSilent() and (ExpandConstant('{param:LAUNCH|0}') = '1');
 end;
 
 function AppRunning(): Boolean;

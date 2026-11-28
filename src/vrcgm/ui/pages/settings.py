@@ -4,7 +4,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QGridLayout, QLineEdit,
                                QSpinBox, QStackedWidget, QWidget)
@@ -409,3 +409,34 @@ class SettingsPage(Page):
         card.body.addWidget(label(tr("set.about_api"), muted=True, wrap=True))
         card.body.addWidget(label(tr("set.about_icons"), muted=True, wrap=True))
         lay.addWidget(card)
+
+        # ---- Updates (GitHub Releases)
+        from ... import updater
+        upd = SectionCard(tr("upd.section"))
+        upd.body.addWidget(label(tr("upd.section_hint"), muted=True, wrap=True))
+        auto = QCheckBox(tr("upd.auto"))
+        auto.setChecked(bool(self.ctx.settings.get("auto_update")))
+        auto.toggled.connect(lambda on: self.window().updates.set_auto(on))
+        upd.body.addWidget(auto)
+        self.upd_status = label("", muted=True, wrap=True)
+        upd.body.addWidget(self.upd_status)
+        check = Button(tr("upd.check_now"), "refresh-cw")
+        check.clicked.connect(lambda: self.window().updates.check(manual=True))
+        self.upd_install = Button(tr("upd.install_now"), "download", "primary")
+        self.upd_install.clicked.connect(lambda: self.window().updates.prompt(force=True))
+        page = Button(tr("upd.open_page"), "external-link")
+        page.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(updater.RELEASES_PAGE)))
+        upd.body.addLayout(hbox(check, self.upd_install, page, "stretch"))
+        lay.addWidget(upd)
+        self.upd_install.setVisible(False)
+        QTimer.singleShot(0, self._bind_updates)
+
+    def _bind_updates(self) -> None:
+        mgr = getattr(self.window(), "updates", None)
+        if mgr is None:
+            return
+        def show(text: str) -> None:
+            self.upd_status.setText(text or tr("upd.idle", version=__version__))
+            self.upd_install.setVisible(mgr.ready_path is not None)
+        mgr.status_changed.connect(show)
+        show(mgr.status)

@@ -12,10 +12,13 @@
              -Clean       .venv, build und dist vorher löschen
              -Beta        separate Beta-Version bauen (eigener Name, eigene Daten, eigener AppId)
                           -> dist-beta\VRChatGroupManager-Beta-<version>.zip zum Verschicken.
+             -Publish    nach dem Build auf GitHub veröffentlichen: Code pushen, Release anlegen,
+                         Installer hochladen (Beta = Vorabversion). Die Apps finden das Update dann selbst.
+                         Braucht die GitHub CLI (gh) mit Anmeldung: gh auth login
                           Die normale Version (dist\, Installation, Daten) wird dabei nicht angefasst.
 #>
 [CmdletBinding()]
-param([switch]$SkipTests, [switch]$Clean, [switch]$Beta)
+param([switch]$SkipTests, [switch]$Clean, [switch]$Beta, [switch]$Publish)
 
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
@@ -260,6 +263,46 @@ if ($old) {
     New-Item -ItemType Directory -Force $OldDir | Out-Null
     foreach ($f in $old) { Move-Item -LiteralPath $f.FullName -Destination (Join-Path $OldDir $f.Name) -Force }
     Info ("{0} alte Version(en) nach 'Old Versions' verschoben" -f @($old).Count)
+}
+
+# ---------------------------------------------------------------- GitHub-Release (optional)
+if ($Publish) {
+    Info 'Auf GitHub veröffentlichen …'
+    $gh = Get-Command gh.exe -ErrorAction SilentlyContinue
+    if (-not $gh) {
+        foreach ($c in @((Join-Path $env:ProgramFiles 'GitHub CLI\gh.exe'), (Join-Path $env:LOCALAPPDATA 'Programs\GitHub CLI\gh.exe'))) {
+            if (Test-Path -LiteralPath $c) { $gh = Get-Item -LiteralPath $c; break }
+        }
+    }
+    if (-not $gh) { Fail 'GitHub CLI (gh) nicht gefunden. Installieren: winget install GitHub.cli – danach: gh auth login' }
+    $ghExe = if ($gh.Source) { $gh.Source } else { $gh.FullName }
+    & $ghExe auth status *> $null
+    if ($LASTEXITCODE -ne 0) { Fail 'Nicht bei GitHub angemeldet. Bitte einmal ausführen: gh auth login' }
+    $git = Get-Command git.exe -ErrorAction SilentlyContinue
+    if (-not $git) { $git = Get-Item -LiteralPath (Join-Path $env:ProgramFiles 'Git\cmd\git.exe') }
+    $gitExe = if ($git.Source) { $git.Source } else { $git.FullName }
+    $dirty = & $gitExe -C $Root status --porcelain --untracked-files=no
+    if ($dirty) { Fail 'Es gibt nicht committete Änderungen – bitte erst committen, dann veröffentlichen.' }
+    Invoke-Checked $gitExe @('-C', $Root, 'push', 'origin', 'HEAD') 'git push'
+
+    # Release-Text: Abschnitt dieser Version aus dem CHANGELOG
+    $log = Get-Content -LiteralPath (Join-Path $Root 'CHANGELOG.md') -Raw -Encoding UTF8
+    $m = [regex]::Match($log, '(?ms)^## ' + [regex]::Escape($Version) + '\b[^\n]*\n(.*?)(?=^## |\z)')
+    $notes = if ($m.Success) { $m.Groups[1].Value.Trim() } else { "Version $Version" }
+    $notesFile = Join-Path $BuildDir 'release-notes.md'
+    [IO.File]::WriteAllText($notesFile, $notes, (New-Object Text.UTF8Encoding($false)))
+
+    $tag = if ($Beta) { "v$Version-beta" } else { "v$Version" }
+    $title = if ($Beta) { "VRChat Group Manager Beta $Version" } else { "VRChat Group Manager $Version" }
+    & $ghExe release view $tag *> $null
+    if ($LASTEXITCODE -eq 0) {
+        Invoke-Checked $ghExe @('release', 'upload', $tag, $Setup, '--clobber') 'gh release upload'
+    } else {
+        $relArgs = @('release', 'create', $tag, $Setup, '--title', $title, '--notes-file', $notesFile)
+        if ($Beta) { $relArgs += '--prerelease' } else { $relArgs += '--latest' }
+        Invoke-Checked $ghExe $relArgs 'gh release create'
+    }
+    Info "Veröffentlicht: $tag"
 }
 
 # ---------------------------------------------------------------- 7. Ergebnis
