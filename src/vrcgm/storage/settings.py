@@ -23,7 +23,6 @@ DEFAULTS: dict[str, Any] = {
     "window_geometry": "",
     "members_view": "list",       # list | cards
     "auto_update": True,          # Updates von GitHub suchen und im Hintergrund laden
-    "auto_update": True,          # Updates von GitHub suchen und im Hintergrund laden
     "cache_dir": "",              # leer = Standard (%LOCALAPPDATA%), sonst selbst gewählter Ordner
 }
 

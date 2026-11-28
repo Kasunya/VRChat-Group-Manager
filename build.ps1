@@ -15,10 +15,11 @@
              -Publish    nach dem Build auf GitHub veröffentlichen: Code pushen, Release anlegen,
                          Installer hochladen (Beta = Vorabversion). Die Apps finden das Update dann selbst.
                          Braucht die GitHub CLI (gh) mit Anmeldung: gh auth login
+                         Liegt die Android-APK derselben Version vor, wird sie mit angehängt (-NoApk: nicht).
                           Die normale Version (dist\, Installation, Daten) wird dabei nicht angefasst.
 #>
 [CmdletBinding()]
-param([switch]$SkipTests, [switch]$Clean, [switch]$Beta, [switch]$Publish)
+param([switch]$SkipTests, [switch]$Clean, [switch]$Beta, [switch]$Publish, [switch]$NoApk)
 
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
@@ -299,10 +300,17 @@ if ($Publish) {
 
     $tag = if ($Beta) { "v$Version-beta" } else { "v$Version" }
     $title = if ($Beta) { "VRChat Group Manager Beta $Version" } else { "VRChat Group Manager $Version" }
+    # Android-APK derselben Version mit anhängen (Android-Projekt liegt in Desktop\Projekte\Group Manager Android)
+    $assets = @($Setup)
+    if (-not $NoApk) {
+        $apk = Join-Path (Split-Path $Root -Parent) "Projekte\Group Manager Android\dist\VRChatGroupManager-$Version.apk"
+        if (Test-Path -LiteralPath $apk) { $assets += $apk; Info "Android-APK wird angehängt: $(Split-Path -Leaf $apk)" }
+        else { Info "Keine Android-APK $Version gefunden – Release nur mit Windows-Installer." }
+    }
     if (Test-Gh @('release', 'view', $tag)) {
-        Invoke-Checked $ghExe @('release', 'upload', $tag, $Setup, '--clobber') 'gh release upload'
+        Invoke-Checked $ghExe (@('release', 'upload', $tag) + $assets + @('--clobber')) 'gh release upload'
     } else {
-        $relArgs = @('release', 'create', $tag, $Setup, '--title', $title, '--notes-file', $notesFile)
+        $relArgs = @('release', 'create', $tag) + $assets + @('--title', $title, '--notes-file', $notesFile)
         if ($Beta) { $relArgs += '--prerelease' } else { $relArgs += '--latest' }
         Invoke-Checked $ghExe $relArgs 'gh release create'
     }
